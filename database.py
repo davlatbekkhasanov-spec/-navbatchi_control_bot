@@ -16,10 +16,10 @@ SEED_EMPLOYEES = [
     ("Ravshanov Ziyodullo", 4, 2),   # juma, 2-guruh
     ("Mustafoev Abdullo", 3, 1),     # payshanba, 1-guruh
     ("Ravshanov Oxunjon", 0, 3),     # dushanba, 3-guruh
-    ("Ergashev Ozodbek", 1, 3),      # seshanba, 3-guruh
+    ("Ibodullaev Shoxijaxon", 1, 3),      # seshanba, 3-guruh
     ("Samadov Tulqin", 1, 3),        # seshanba, 3-guruh
     ("Shernazarov Tolib", 6, 2),     # yakshanba, 2-guruh
-    ("Tuvalov Farrux", 5, 1),        # shanba, 1-guruh
+    ("Rajabboev Pulat", 5, 1),        # shanba, 1-guruh
     ("Admin sinov", 6, 1),           # admin sinov profili
 ]
 

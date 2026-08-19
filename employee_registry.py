@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
-TUVALOV_FARRUX_TG_ID = 7703650930
-CANONICAL_TUVALOV = "Tuvalov Farrux"
+PULAT_TG_ID = 7987730795
+CANONICAL_PULAT = "Rajabboev Pulat"
+SHOXIJAXON_TG_ID = 6706402440
+CANONICAL_SHOXIJAXON = "Ibodullaev Shoxijaxon"
+
+TUVALOV_FARRUX_TG_ID = PULAT_TG_ID
+CANONICAL_TUVALOV = CANONICAL_PULAT
 DAVLATBEK_ADMIN_ID = 1432810519
 DEFAULT_GROUP_ID = -1001877019294
 
 BUILTIN_ADMIN_IDS: frozenset[int] = frozenset({DAVLATBEK_ADMIN_ID})
 
 TG_EMPLOYEE: dict[int, str] = {
-    7844168817: "Ergashev Ozodbek",
+    SHOXIJAXON_TG_ID: CANONICAL_SHOXIJAXON,
     5412958249: "Ravshanov Oxunjon",
     8547365654: "Ruziboev Sindor",
     6931958983: "Mustafoev Abdullo",
@@ -19,12 +24,12 @@ TG_EMPLOYEE: dict[int, str] = {
     6001619806: "Samadov Tulqin",
     5732350707: "Toxirov Muslimbek",
     8440127425: "Ravshanov Ziyodullo",
-    TUVALOV_FARRUX_TG_ID: CANONICAL_TUVALOV,
+    PULAT_TG_ID: CANONICAL_PULAT,
 }
 
-# Navbatchi bazasidagi qisqa ismlar → kanonik TG (migratsiya uchun)
 SHORT_NAME_TO_TG: dict[str, int] = {
-    "ozod": 7844168817,
+    "ozod": SHOXIJAXON_TG_ID,
+    "shoxi": SHOXIJAXON_TG_ID,
     "oxun": 5412958249,
     "sindor": 8547365654,
     "abdullo": 6931958983,
@@ -32,12 +37,13 @@ SHORT_NAME_TO_TG: dict[str, int] = {
     "tolib": 5465963344,
     "muslim": 5732350707,
     "ziyod": 8440127425,
-    "farrux": TUVALOV_FARRUX_TG_ID,
+    "pulat": PULAT_TG_ID,
+    "farrux": PULAT_TG_ID,
 }
 
-# Eski qisqa ismlar → korporativ familiya + ism
 LEGACY_SHORT_TO_FULL: dict[str, str] = {
-    "ozod": "Ergashev Ozodbek",
+    "ozod": CANONICAL_SHOXIJAXON,
+    "shoxi": CANONICAL_SHOXIJAXON,
     "oxun": "Ravshanov Oxunjon",
     "sindor": "Ruziboev Sindor",
     "abdullo": "Mustafoev Abdullo",
@@ -45,7 +51,8 @@ LEGACY_SHORT_TO_FULL: dict[str, str] = {
     "tolib": "Shernazarov Tolib",
     "muslim": "Toxirov Muslimbek",
     "ziyod": "Ravshanov Ziyodullo",
-    "farrux": CANONICAL_TUVALOV,
+    "pulat": CANONICAL_PULAT,
+    "farrux": CANONICAL_PULAT,
 }
 
 FULL_NAME_TO_TG: dict[str, int] = {name.lower(): tg for tg, name in TG_EMPLOYEE.items()}
