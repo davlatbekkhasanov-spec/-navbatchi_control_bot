@@ -34,13 +34,13 @@ python bot.py
 ## Xodimlar va guruhlar
 
 ### 1-guruh (dushanba, chorshanba, juma)
-Muslim, Abdullo, Farrux
+Muslim, Abdullo, Pulat
 
 ### 2-guruh (seshanba, payshanba)
 Sindor, Ziyod, Tolib
 
 ### 3-guruh (shanba, yakshanba)
-Oxun, Ozod, Tulqin
+Oxun, Shoxijaxon, Tulqin
 
 **Qoida:** Hech bir xodim o'z dam olish kunida navbatchilikka tushmaydi.
 
