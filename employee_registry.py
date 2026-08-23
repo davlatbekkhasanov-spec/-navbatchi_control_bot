@@ -57,6 +57,24 @@ LEGACY_SHORT_TO_FULL: dict[str, str] = {
 
 FULL_NAME_TO_TG: dict[str, int] = {name.lower(): tg for tg, name in TG_EMPLOYEE.items()}
 
+# Ishdan ketgan / almashtirilgan to'liq ismlar → joriy xodim
+LEGACY_FULL_TO_CANONICAL: dict[str, str] = {
+    "ergashev ozodbek": CANONICAL_SHOXIJAXON,
+    "ozodbek": CANONICAL_SHOXIJAXON,
+    "yadullaev umid": CANONICAL_SHOXIJAXON,
+    "yadullaev umidjon": CANONICAL_SHOXIJAXON,
+    "ядуллаев умид": CANONICAL_SHOXIJAXON,
+    "ядуллаев умиджон": CANONICAL_SHOXIJAXON,
+    "tuvalov farrux": CANONICAL_PULAT,
+    "тувалов фаррух": CANONICAL_PULAT,
+    "тувалов farrux": CANONICAL_PULAT,
+}
+
+for _legacy, _canon in LEGACY_FULL_TO_CANONICAL.items():
+    tid = FULL_NAME_TO_TG.get(_canon.lower())
+    if tid:
+        FULL_NAME_TO_TG.setdefault(_legacy, tid)
+
 
 def builtin_team_ids() -> frozenset[int]:
     return frozenset(TG_EMPLOYEE.keys()) | BUILTIN_ADMIN_IDS

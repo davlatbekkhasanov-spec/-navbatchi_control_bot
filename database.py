@@ -7,7 +7,12 @@ from datetime import date, datetime
 from typing import Any
 
 import config
-from employee_registry import FULL_NAME_TO_TG, LEGACY_SHORT_TO_FULL, SHORT_NAME_TO_TG
+from employee_registry import (
+    FULL_NAME_TO_TG,
+    LEGACY_FULL_TO_CANONICAL,
+    LEGACY_SHORT_TO_FULL,
+    SHORT_NAME_TO_TG,
+)
 
 # Boshlang'ich xodimlar va guruhlar (korporativ: familiya + ism)
 SEED_EMPLOYEES = [
@@ -78,6 +83,102 @@ def _migrate_employee_full_names(cur) -> None:
             )
 
 
+def _employee_row(cur, name: str):
+    return cur.execute(
+        "SELECT * FROM employees WHERE lower(trim(full_name)) = ?",
+        ((name or "").strip().lower(),),
+    ).fetchone()
+
+
+def _move_reports(cur, from_id: int, to_id: int) -> None:
+    for rep in cur.execute(
+        "SELECT id, date FROM reports WHERE employee_id = ?", (from_id,)
+    ).fetchall():
+        clash = cur.execute(
+            "SELECT id FROM reports WHERE employee_id = ? AND date = ?",
+            (to_id, rep["date"]),
+        ).fetchone()
+        if clash:
+            cur.execute("DELETE FROM report_photos WHERE report_id = ?", (rep["id"],))
+            cur.execute("DELETE FROM reports WHERE id = ?", (rep["id"],))
+        else:
+            cur.execute(
+                "UPDATE reports SET employee_id = ? WHERE id = ?",
+                (to_id, rep["id"]),
+            )
+
+
+def _merge_legacy_full_name(cur, legacy_name: str, canonical_name: str) -> str | None:
+    """Eski xodimni joriy ismga birlashtirish. Natija: merged|renamed|deactivated|skip."""
+    legacy = _employee_row(cur, legacy_name)
+    if not legacy:
+        return None
+    canonical = _employee_row(cur, canonical_name)
+    if canonical and int(canonical["id"]) != int(legacy["id"]):
+        _move_reports(cur, int(legacy["id"]), int(canonical["id"]))
+        cur.execute(
+            "UPDATE employees SET is_active = 0, telegram_user_id = NULL WHERE id = ?",
+            (legacy["id"],),
+        )
+        return "merged"
+    if not canonical:
+        cur.execute(
+            "UPDATE employees SET full_name = ?, is_active = 1 WHERE id = ?",
+            (canonical_name, legacy["id"]),
+        )
+        return "renamed"
+    cur.execute(
+        "UPDATE employees SET is_active = 0, telegram_user_id = NULL WHERE id = ?",
+        (legacy["id"],),
+    )
+    return "deactivated"
+
+
+def _migrate_legacy_full_names(cur) -> int:
+    """Ozodbek/Umid/Farrux kabi eski to'liq ismlarni joriy ro'yxatga."""
+    changed = 0
+    for legacy_key, canonical in LEGACY_FULL_TO_CANONICAL.items():
+        if legacy_key == canonical.lower():
+            continue
+        for row in cur.execute("SELECT full_name FROM employees").fetchall():
+            name = (row["full_name"] or "").strip()
+            if name.lower() != legacy_key:
+                continue
+            if _merge_legacy_full_name(cur, name, canonical):
+                changed += 1
+    return changed
+
+
+def _upsert_seed_employees(cur) -> None:
+    """Joriy navbatchi ro'yxatini bazada yangilash."""
+    roster = {name for name, _, _ in SEED_EMPLOYEES}
+    for name, rest_day, group_id in SEED_EMPLOYEES:
+        row = cur.execute(
+            "SELECT id FROM employees WHERE full_name = ?", (name,)
+        ).fetchone()
+        if row:
+            cur.execute(
+                """UPDATE employees
+                   SET rest_day = ?, group_id = ?, is_active = 1
+                   WHERE id = ?""",
+                (rest_day, group_id, row["id"]),
+            )
+        else:
+            cur.execute(
+                """INSERT INTO employees (full_name, rest_day, group_id, is_active)
+                   VALUES (?, ?, ?, 1)""",
+                (name, rest_day, group_id),
+            )
+    for row in cur.execute(
+        "SELECT id, full_name FROM employees WHERE is_active = 1"
+    ).fetchall():
+        if row["full_name"] not in roster:
+            cur.execute(
+                "UPDATE employees SET is_active = 0, telegram_user_id = NULL WHERE id = ?",
+                (row["id"],),
+            )
+
+
 def _sync_employee_telegram_ids(cur) -> None:
     """Xodimlarni jamoa Telegram ID bilan bog'lash."""
     for row in cur.execute("SELECT id, full_name, telegram_user_id FROM employees").fetchall():
@@ -92,9 +193,10 @@ def _sync_employee_telegram_ids(cur) -> None:
             )
 
 
-def init_db() -> None:
+def init_db() -> int:
     """Jadvallarni yaratish va boshlang'ich ma'lumotlarni kiritish."""
     _ensure_data_dir()
+    migrated = 0
     with get_connection() as conn:
         cur = conn.cursor()
         cur.executescript("""
@@ -169,7 +271,19 @@ def init_db() -> None:
                 (name, rest_day, group_id),
             )
         _migrate_employee_full_names(cur)
+        migrated = _migrate_legacy_full_names(cur)
+        _upsert_seed_employees(cur)
         _sync_employee_telegram_ids(cur)
+    return migrated
+
+
+def count_active_employees() -> int:
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS c FROM employees WHERE is_active = 1 AND full_name != ?",
+            (ADMIN_DEMO_NAME,),
+        ).fetchone()
+        return int(row["c"]) if row else 0
 
 
 # ─── Guruh va xodim so'rovlari ───────────────────────────────────────────────

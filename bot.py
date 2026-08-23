@@ -1536,7 +1536,11 @@ async def main() -> None:
         sys.exit(1)
 
     try:
-        db.init_db()
+        migrated = db.init_db()
+        active = db.count_active_employees()
+        logger.info("Navbatchi xodimlar: %s ta faol", active)
+        if migrated:
+            logger.info("Eski xodimlar migratsiya qilindi: %s ta", migrated)
     except Exception as e:
         logger.exception("❌ Ma'lumotlar bazasi xatosi: %s", e)
         sys.exit(1)
