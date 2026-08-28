@@ -28,8 +28,16 @@ import config
 import database as db
 import keyboards as kb
 from access_middleware import TeamAccessMiddleware
-from hub_summary import compact_hub_summary
-from yordamchi_push import hub_status_line, push_to_yordamchi_hub, push_to_yordamchi_hub_background
+from persist_data import bootstrap_persistence, persistence_status_line
+from hub_summary import compact_hub_summary, parse_hub_summary
+from yordamchi_push import (
+    fetch_hub_navbatchi_summary,
+    hub_status_line,
+    push_session_end_background,
+    push_session_start_background,
+    push_to_yordamchi_hub,
+    push_to_yordamchi_hub_background,
+)
 
 # ─── Logging ─────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -159,6 +167,107 @@ def calculate_submit_score(before_count: int, after_count: int) -> int:
     # Vaqtida yuborilgan (kechki hisobotdan oldin)
     score += config.SCORE_ON_TIME
     return score
+
+
+async def try_restore_report_from_hub(employee: dict, group_id: int, day: str) -> dict | None:
+    """Hub da qabul qilingan hisobot bo'lsa, bazaga tiklash."""
+    tg = employee.get("telegram_user_id")
+    if not tg:
+        return None
+    summary = await fetch_hub_navbatchi_summary(tg_id=int(tg), day_iso=day)
+    if not summary:
+        return None
+    parsed = parse_hub_summary(summary)
+    if not parsed or parsed["score"] <= 0:
+        return None
+    if parsed["status"] not in ("accepted", "submitted"):
+        return None
+    restored = db.restore_accepted_report(
+        employee["id"],
+        group_id,
+        day,
+        before_count=parsed["before"],
+        after_count=parsed["after"],
+        score=parsed["score"],
+    )
+    if restored:
+        logger.info(
+            "Hub dan tiklandi: %s ball=%s",
+            employee.get("full_name"),
+            parsed["score"],
+        )
+    return restored
+
+
+async def reconcile_today_reports_from_hub() -> int:
+    """Bugun noto'g'ri no_report yoki yo'q yozuvlarni hub dan tiklash."""
+    today = today_str()
+    group, employees = db.get_today_duty_employees()
+    if not group:
+        return 0
+    fixed = 0
+    for e in employees:
+        report = db.get_report(e["id"], today)
+        if report and report["status"] in ("accepted", "submitted"):
+            continue
+        restored = await try_restore_report_from_hub(e, group["id"], today)
+        if restored:
+            fixed += 1
+    return fixed
+
+
+# Admin qo'lda tiklash (hub ishlamasa)
+KNOWN_REPORT_FIXES: dict[str, dict[str, dict[str, int]]] = {
+    "2026-08-24": {
+        "Mustafoev Abdullo": {"score": 290, "before_count": 13, "after_count": 10},
+    },
+}
+
+
+async def restore_report_manual(
+    full_name: str,
+    day: str,
+    *,
+    score: int,
+    before_count: int,
+    after_count: int,
+) -> dict | None:
+    """Admin: hisobotni qo'lda tiklash va hub ga yuborish."""
+    employee = db.find_employee_by_name(full_name)
+    if not employee:
+        return None
+    group = db.get_group_by_id(employee["group_id"])
+    if not group:
+        return None
+    restored = db.restore_accepted_report(
+        employee["id"],
+        group["id"],
+        day,
+        before_count=before_count,
+        after_count=after_count,
+        score=score,
+    )
+    if restored and employee.get("telegram_user_id"):
+        await push_report_hub(restored, day=day)
+    return restored
+
+
+async def apply_known_report_fixes(day: str | None = None) -> int:
+    """Ma'lum kunlar uchun qo'lda belgilangan hisobotlarni tiklash."""
+    target_day = day or today_str()
+    fixes = KNOWN_REPORT_FIXES.get(target_day, {})
+    if not fixes:
+        return 0
+    applied = 0
+    for full_name, params in fixes.items():
+        report = db.get_report_by_employee_name(full_name, target_day)
+        if report and report["status"] in ("accepted", "submitted"):
+            continue
+        restored = await restore_report_manual(full_name, target_day, **params)
+        if restored:
+            applied += 1
+            logger.info("Qo'lda tiklandi: %s ball=%s", full_name, params["score"])
+    return applied
 
 
 async def push_report_hub(report: dict, *, day: str | None = None) -> tuple[bool, str]:
@@ -417,6 +526,15 @@ async def _do_start_work(message: Message, state: FSMContext) -> None:
     report = db.create_report(employee["id"], group["id"], today)
     await state.set_state(ReportStates.waiting_before)
     await state.update_data(report_id=report["id"])
+
+    tg_id = int(employee.get("telegram_user_id") or user_id)
+    push_session_start_background(
+        tg_id=tg_id,
+        bot_key="navbatchi",
+        user_name=employee.get("full_name") or "",
+        activity_type="navbatchi",
+        metadata={"report_id": int(report["id"])},
+    )
 
     markup = kb.employee_duty_reply_keyboard(has_started=True)
     start_label = "▶️ Ish boshlandi!" if scheduled else "▶️ Ixtiyoriy ish boshlandi!"
@@ -1028,6 +1146,64 @@ async def cmd_report_today(message: Message) -> None:
     )
 
 
+@router.message(Command("sync_hub"))
+async def cmd_sync_hub(message: Message) -> None:
+    """Admin: bugungi hisobotlarni hub dan bazaga tiklash."""
+    if not is_admin(message.from_user.id):
+        return
+    n = await reconcile_today_reports_from_hub()
+    n += await apply_known_report_fixes()
+    await message.answer(
+        f"✅ Hub sinxron: <b>{n}</b> ta hisobot tiklandi.\n\n{build_evening_message()}",
+        parse_mode="HTML",
+        reply_markup=kb.admin_reports_reply_keyboard(),
+    )
+
+
+@router.message(Command("restore_report"))
+async def cmd_restore_report(message: Message) -> None:
+    """Admin: /restore_report Ism Familiya ball OLDIN KEYIN [sana YYYY-MM-DD]"""
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split()
+    if len(parts) < 6:
+        await message.answer(
+            "Foydalanish:\n"
+            "<code>/restore_report Mustafoev Abdullo 290 13 10</code>\n"
+            "yoki sana bilan:\n"
+            "<code>/restore_report Mustafoev Abdullo 290 13 10 2026-08-24</code>",
+            parse_mode="HTML",
+        )
+        return
+    day = today_str()
+    if len(parts) >= 7 and "-" in parts[6]:
+        day = parts[6]
+    try:
+        name = f"{parts[1]} {parts[2]}"
+        score = int(parts[3])
+        before_count = int(parts[4])
+        after_count = int(parts[5])
+    except (ValueError, IndexError):
+        await message.answer("❌ Noto'g'ri format.")
+        return
+    restored = await restore_report_manual(
+        name,
+        day,
+        score=score,
+        before_count=before_count,
+        after_count=after_count,
+    )
+    if not restored:
+        await message.answer(f"❌ Xodim topilmadi: {name}")
+        return
+    await message.answer(
+        f"✅ Tiklandi: <b>{name}</b> — {score} ball ({day})\n"
+        f"OLDIN {before_count}, KEYIN {after_count}",
+        parse_mode="HTML",
+        reply_markup=kb.admin_reports_reply_keyboard(),
+    )
+
+
 @router.message(Command("replay_guruh"))
 async def cmd_replay_guruh(message: Message, bot: Bot) -> None:
     """Admin: bugungi ish hisobotlarini guruhga qayta yuborish."""
@@ -1347,6 +1523,8 @@ async def submit_report(message: Message, state: FSMContext, bot: Bot) -> None:
     if not updated:
         await message.answer("ℹ️ Bu hisobot allaqachon yuborilgan.")
         return
+    tg_id = int((db.get_employee_by_id(updated["employee_id"]) or {}).get("telegram_user_id") or 0)
+    push_session_end_background(tg_id=tg_id, bot_key="navbatchi", activity_type="navbatchi")
     push_to_yordamchi_hub_background(
         tg_id=int((db.get_employee_by_id(updated["employee_id"]) or {}).get("telegram_user_id") or 0),
         bot_key="navbatchi",
@@ -1473,11 +1651,18 @@ async def send_evening_report(bot: Bot) -> None:
     if db.was_task_run("evening", today):
         return
 
-    # Hisobot yubormagan xodimlarga jarima
+    # Hisobot yubormagan xodimlarga jarima (hub da qabul qilingan bo'lsa jarima yo'q)
     group, employees = db.get_today_duty_employees()
     if group:
         reports = {r["employee_id"]: r for r in db.get_today_reports(today)}
         for e in employees:
+            report = reports.get(e["id"])
+            if report and report["status"] in ("accepted", "submitted", "started"):
+                continue
+            restored = await try_restore_report_from_hub(e, group["id"], today)
+            if restored:
+                reports[e["id"]] = restored
+                continue
             if e["id"] not in reports:
                 db.create_no_report_penalty(e["id"], group["id"], today)
                 penalty = db.get_report(e["id"], today)
@@ -1535,6 +1720,12 @@ async def main() -> None:
         logger.error("❌ BOT_TOKEN topilmadi! Railway Variables ga BOT_TOKEN qo'shing.")
         sys.exit(1)
 
+    boot = bootstrap_persistence(config.DB_PATH)
+    if boot.get("migrated_from"):
+        logger.info("DB migratsiya: %s", boot["migrated_from"])
+    if boot.get("startup_backup"):
+        logger.info("Startup zaxira: %s", boot["startup_backup"])
+
     try:
         migrated = db.init_db()
         active = db.count_active_employees()
@@ -1545,7 +1736,7 @@ async def main() -> None:
         logger.exception("❌ Ma'lumotlar bazasi xatosi: %s", e)
         sys.exit(1)
 
-    logger.info("Ma'lumotlar bazasi tayyor: %s", config.DB_PATH)
+    logger.info("Ma'lumotlar bazasi tayyor: %s", persistence_status_line(config.DB_PATH))
     logger.info("Admin IDs: %s", config.ADMIN_IDS or "yo'q")
     logger.info("Guruhlar: %s", db.all_group_chat_ids() or "—")
     logger.info("Yordamchi hub: %s", hub_status_line())
@@ -1563,6 +1754,34 @@ async def main() -> None:
     replayed = await replay_today_hub_reports()
     if replayed:
         logger.info("Hub replay: %s ta hisobot yuborildi", replayed)
+
+    try:
+        today = today_str()
+        synced = 0
+        for report in db.get_today_reports(today):
+            if report.get("status") != "started":
+                continue
+            emp = db.get_employee_by_id(report["employee_id"])
+            tg_id = int((emp or {}).get("telegram_user_id") or 0)
+            if not tg_id:
+                continue
+            push_session_start_background(
+                tg_id=tg_id,
+                bot_key="navbatchi",
+                user_name=(emp or {}).get("full_name") or "",
+                activity_type="navbatchi",
+                metadata={"report_id": int(report["id"])},
+            )
+            synced += 1
+        if synced:
+            logger.info("Live hub sync: %s faol navbatchi", synced)
+    except Exception:
+        logger.exception("navbatchi live hub sync xato")
+
+    fixed = await reconcile_today_reports_from_hub()
+    fixed += await apply_known_report_fixes()
+    if fixed:
+        logger.info("Bugungi hisobotlar tiklandi: %s ta", fixed)
 
     if os.getenv("REPLAY_GROUP_TODAY", "").strip() == "1":
         n = await replay_today_work_reports_to_groups(bot)

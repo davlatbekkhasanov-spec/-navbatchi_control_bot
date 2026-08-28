@@ -389,6 +389,28 @@ def get_employee_by_id(employee_id: int) -> dict | None:
         return dict(row) if row else None
 
 
+def find_employee_by_name(full_name: str) -> dict | None:
+    """Familiya + ism bo'yicha faol xodim."""
+    name = (full_name or "").strip()
+    if not name:
+        return None
+    with get_connection() as conn:
+        row = conn.execute(
+            """SELECT * FROM employees
+               WHERE is_active = 1 AND lower(trim(full_name)) = lower(trim(?))""",
+            (name,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_report_by_employee_name(full_name: str, report_date: str) -> dict | None:
+    """Xodim ismi va sana bo'yicha hisobot."""
+    employee = find_employee_by_name(full_name)
+    if not employee:
+        return None
+    return get_report(employee["id"], report_date)
+
+
 def link_employee_telegram(employee_id: int, telegram_id: int) -> None:
     """Xodimni Telegram akkauntiga bog'lash."""
     with get_connection() as conn:
@@ -528,16 +550,58 @@ def create_no_report_penalty(employee_id: int, group_id: int, report_date: str) 
     """Hisobot yubormagan xodimga jarima yozish."""
     with get_connection() as conn:
         existing = conn.execute(
-            "SELECT id FROM reports WHERE employee_id = ? AND date = ?",
+            "SELECT id, status FROM reports WHERE employee_id = ? AND date = ?",
             (employee_id, report_date),
         ).fetchone()
         if existing:
+            if existing["status"] in ("accepted", "submitted", "started"):
+                return
             return
         conn.execute(
             """INSERT INTO reports (employee_id, group_id, date, status, score)
                VALUES (?, ?, ?, 'no_report', ?)""",
             (employee_id, group_id, report_date, config.SCORE_NO_REPORT),
         )
+
+
+def restore_accepted_report(
+    employee_id: int,
+    group_id: int,
+    report_date: str,
+    *,
+    before_count: int,
+    after_count: int,
+    score: int,
+    submit_time: str | None = None,
+) -> dict | None:
+    """no_report/noto'g'ri yozuvni qabul qilingan hisobotga almashtirish."""
+    now = submit_time or datetime.now().isoformat()
+    with get_connection() as conn:
+        conn.execute(
+            "DELETE FROM reports WHERE employee_id = ? AND date = ?",
+            (employee_id, report_date),
+        )
+        conn.execute(
+            """INSERT INTO reports
+               (employee_id, group_id, date, status, start_time, submit_time,
+                before_count, after_count, score)
+               VALUES (?, ?, ?, 'accepted', ?, ?, ?, ?, ?)""",
+            (
+                employee_id,
+                group_id,
+                report_date,
+                now,
+                now,
+                int(before_count),
+                int(after_count),
+                int(score),
+            ),
+        )
+        row = conn.execute(
+            "SELECT * FROM reports WHERE employee_id = ? AND date = ?",
+            (employee_id, report_date),
+        ).fetchone()
+        return dict(row) if row else None
 
 
 # ─── Reyting ─────────────────────────────────────────────────────────────────

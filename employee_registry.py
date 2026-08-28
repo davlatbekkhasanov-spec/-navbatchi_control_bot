@@ -6,6 +6,7 @@ PULAT_TG_ID = 7987730795
 CANONICAL_PULAT = "Rajabboev Pulat"
 SHOXIJAXON_TG_ID = 6706402440
 CANONICAL_SHOXIJAXON = "Ibodullaev Shoxijaxon"
+OXUNJON_TG_ID = 8663341753
 
 TUVALOV_FARRUX_TG_ID = PULAT_TG_ID
 CANONICAL_TUVALOV = CANONICAL_PULAT
@@ -16,7 +17,7 @@ BUILTIN_ADMIN_IDS: frozenset[int] = frozenset({DAVLATBEK_ADMIN_ID})
 
 TG_EMPLOYEE: dict[int, str] = {
     SHOXIJAXON_TG_ID: CANONICAL_SHOXIJAXON,
-    5412958249: "Ravshanov Oxunjon",
+    OXUNJON_TG_ID: "Ravshanov Oxunjon",
     8547365654: "Ruziboev Sindor",
     6931958983: "Mustafoev Abdullo",
     6991673998: "Sagdullaev Yunus",
@@ -30,7 +31,7 @@ TG_EMPLOYEE: dict[int, str] = {
 SHORT_NAME_TO_TG: dict[str, int] = {
     "ozod": SHOXIJAXON_TG_ID,
     "shoxi": SHOXIJAXON_TG_ID,
-    "oxun": 5412958249,
+    "oxun": OXUNJON_TG_ID,
     "sindor": 8547365654,
     "abdullo": 6931958983,
     "tulqin": 6001619806,
