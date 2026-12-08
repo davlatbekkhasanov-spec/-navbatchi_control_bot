@@ -32,7 +32,6 @@ LEGACY_TG_ID_MAP: dict[int, int] = {
     8547365654: 1174833646,
     5603088321: DAVRBEK_TG_ID,
     6931958983: DAVRBEK_TG_ID,
-    6991673998: SHUXRAT_TG_ID,
 }
 
 
@@ -50,6 +49,7 @@ TG_EMPLOYEE: dict[int, str] = {
     OXUNJON_TG_ID: "Ravshanov Oxunjon",
     1174833646: "Azatova Dilnoza",
     DAVRBEK_TG_ID: CANONICAL_DAVRBEK,
+    6991673998: "Sagdullaev Yunus",
     SHUXRAT_TG_ID: CANONICAL_SHUXRAT,
     5465963344: "Shernazarov Tolib",
     6001619806: "Samadov Tulqin",
@@ -73,6 +73,7 @@ SHORT_NAME_TO_TG: dict[str, int] = {
     "pulat": ASADBEK_TG_ID,
     "farrux": ASADBEK_TG_ID,
     "shuxrat": SHUXRAT_TG_ID,
+    "yunus": 6991673998,
 }
 
 LEGACY_SHORT_TO_FULL: dict[str, str] = {
