@@ -35,11 +35,11 @@ class TeamAccessMiddleware(BaseMiddleware):
             return await handler(event, data)
 
         text = (
-            "⛔ <b>Bu bot faqat jamoa a'zolari uchun.</b>\n\n"
-            "Agar siz jamoada bo'lsangiz, administratorga Telegram IDingizni yuboring."
+            "⛔ <b>Этот бот только для членов команды.</b>\n\n"
+            "Если вы в команде, отправьте администратору свой Telegram ID."
         )
         if reply_target:
             await reply_target.answer(text, parse_mode="HTML")
         elif isinstance(event, CallbackQuery):
-            await event.answer("⛔ Faqat jamoa a'zolari uchun", show_alert=True)
+            await event.answer("⛔ Только для членов команды", show_alert=True)
         return None

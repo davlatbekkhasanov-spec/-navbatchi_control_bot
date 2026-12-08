@@ -71,9 +71,9 @@ async def global_error_handler(event: ErrorEvent) -> bool:
     update = event.update
     try:
         if update.message:
-            await update.message.answer("❌ Xatolik yuz berdi. Qayta urinib ko'ring.")
+            await update.message.answer("❌ Произошла ошибка. Попробуйте ещё раз.")
         elif update.callback_query:
-            await update.callback_query.answer("❌ Xatolik!", show_alert=True)
+            await update.callback_query.answer("❌ Ошибка!", show_alert=True)
     except Exception:
         pass
     return True
@@ -92,7 +92,7 @@ async def register_group_chat(bot: Bot, chat_id: int, chat_title: str | None = N
         try:
             await bot.send_message(
                 admin_id,
-                f"✅ Guruh ulandi!\n📢 <b>{title}</b>\n🆔 <code>{chat_id}</code>",
+                f"✅ Группа подключена!\n📢 <b>{title}</b>\n🆔 <code>{chat_id}</code>",
                 parse_mode="HTML",
             )
         except Exception as e:
@@ -132,14 +132,14 @@ def status_emoji(status: str) -> str:
 
 def status_text(status: str) -> str:
     mapping = {
-        "started": "boshlangan",
-        "submitted": "yuborildi",
-        "accepted": "qabul qilindi",
-        "rejected": "rad etildi",
-        "need_redo": "qayta tozalash",
-        "no_report": "hisobot yo'q",
+        "started": "начато",
+        "submitted": "отправлено",
+        "accepted": "принято",
+        "rejected": "отклонено",
+        "need_redo": "повторная уборка",
+        "no_report": "нет отчёта",
     }
-    return mapping.get(status, "kutilmoqda")
+    return mapping.get(status, "ожидание")
 
 
 def is_employee_on_duty(employee: dict) -> bool:
@@ -398,16 +398,16 @@ async def open_admin_duty_work(message: Message) -> None:
     state = get_employee_state(message.from_user.id)
     emp = state["employee"]
     text = (
-        "🧹 <b>Navbatchi ishi</b> (sinov rejimi)\n\n"
-        f"👤 Profil: <b>{emp['full_name']}</b>\n"
-        "Quyidagi tugmalar xodimlar bilan bir xil ishlaydi."
+        "🧹 <b>Работа дежурного</b> (тестовый режим)\n\n"
+        f"👤 Профиль: <b>{emp['full_name']}</b>\n"
+        "Кнопки ниже работают так же, как у сотрудников."
     )
     if state["submitted"]:
-        text += "\n\n✅ Bugungi hisobot allaqachon yuborilgan."
+        text += "\n\n✅ Сегодняшний отчёт уже отправлен."
     elif state["has_started"]:
-        text += "\n\n🔄 Ish jarayoni davom etmoqda."
+        text += "\n\n🔄 Процесс работы продолжается."
     else:
-        text += "\n\n▶️ Ishni boshlash tugmasini bosing."
+        text += "\n\n▶️ Нажмите «Начать работу»."
     await message.answer(
         text,
         parse_mode="HTML",
@@ -425,18 +425,18 @@ async def send_my_status(message: Message) -> None:
         db.ensure_admin_demo_employee(user_id)
     st = get_employee_state(user_id)
     if not st["employee"]:
-        await message.answer("❌ Profil topilmadi.")
+        await message.answer("❌ Профиль не найден.")
         return
     emp = st["employee"]
     r = st["report"]
     if not r:
-        txt = f"📋 <b>{emp['full_name']}</b>\n\n⏳ Bugun hali ish boshlanmagan."
+        txt = f"📋 <b>{emp['full_name']}</b>\n\n⏳ Сегодня работа ещё не начата."
     else:
         txt = (
             f"📋 <b>{emp['full_name']}</b>\n\n"
-            f"Holat: {status_emoji(r['status'])} <b>{status_text(r['status'])}</b>\n"
-            f"📷 OLDIN: {r['before_count']} | KEYIN: {r['after_count']}\n"
-            f"⭐ Ball: {r['score']}"
+            f"Статус: {status_emoji(r['status'])} <b>{status_text(r['status'])}</b>\n"
+            f"📷 ДО: {r['before_count']} | ПОСЛЕ: {r['after_count']}\n"
+            f"⭐ Баллы: {r['score']}"
         )
     markup = (
         kb.admin_reply_keyboard()
@@ -465,14 +465,14 @@ async def open_employee_home(message: Message, state: dict) -> None:
     )
     text = kb.EMP_MAIN_TEXT
     if state["on_duty"] and not state["submitted"]:
-        text += "\n\n✅ Bugun siz <b>navbatchilikdasiz</b>."
+        text += "\n\n✅ Сегодня вы <b>дежурный</b>."
     elif state["can_work"] and not state["on_duty"]:
         text += (
-            "\n\nℹ️ Bugun reja bo'yicha navbatchilik kuningiz <b>emas</b>.\n"
-            "🙋 Lekin <b>ixtiyoriy</b> tozalash qilishingiz mumkin."
+            "\n\nℹ️ Сегодня по графику вы <b>не</b> дежурный.\n"
+            "🙋 Но можете сделать <b>добровольную</b> уборку."
         )
     elif not state["can_work"]:
-        text += "\n\n✅ Bugungi hisobot allaqachon yuborilgan."
+        text += "\n\n✅ Сегодняшний отчёт уже отправлен."
     await _send_menu(
         message,
         text,
@@ -492,19 +492,19 @@ async def _do_start_work(message: Message, state: FSMContext) -> None:
         db.ensure_admin_demo_employee(user_id)
     employee = db.get_employee_by_telegram_id(user_id)
     if not employee:
-        await message.answer("❌ Avval o'zingizni tanlang (/start).")
+        await message.answer("❌ Сначала выберите себя (/start).")
         return
 
     today = today_str()
     existing = db.get_report(employee["id"], today)
     if existing:
         if existing["status"] in ("submitted", "accepted"):
-            await message.answer("✅ Siz bugun allaqachon hisobot yuborgansiz.")
+            await message.answer("✅ Вы уже отправили отчёт сегодня.")
             return
         if existing["status"] == "started":
             markup = kb.employee_duty_reply_keyboard(has_started=True)
             await message.answer(
-                "🔄 Ish allaqachon boshlangan. Rasmlarni yuboring.",
+                "🔄 Работа уже начата. Отправьте фото.",
                 reply_markup=markup,
             )
             if not admin_user:
@@ -520,7 +520,7 @@ async def _do_start_work(message: Message, state: FSMContext) -> None:
         if admin_user:
             group = db.get_group_by_id(employee["group_id"])
         if not group:
-            await message.answer("❌ Navbatchilik guruhi topilmadi.")
+            await message.answer("❌ Группа дежурства не найдена.")
             return
 
     report = db.create_report(employee["id"], group["id"], today)
@@ -537,10 +537,10 @@ async def _do_start_work(message: Message, state: FSMContext) -> None:
     )
 
     markup = kb.employee_duty_reply_keyboard(has_started=True)
-    start_label = "▶️ Ish boshlandi!" if scheduled else "▶️ Ixtiyoriy ish boshlandi!"
+    start_label = "▶️ Работа начата!" if scheduled else "▶️ Добровольная работа начата!"
     await message.answer(
         f"{start_label} ⏰ {format_time(report['start_time'])}\n\n"
-        "📸 Avval <b>OLDIN</b> rasmlarni yuboring.",
+        "📸 Сначала отправьте фото <b>ДО</b>.",
         parse_mode="HTML",
         reply_markup=markup,
     )
@@ -556,13 +556,13 @@ async def build_complaint_message() -> tuple[str, list[dict], dict | None]:
     if employees:
         names_block = "\n".join(f"  • <b>{e['full_name']}</b>" for e in employees)
     else:
-        names_block = "  • <i>Bugun navbatchilik yo'q</i>"
+        names_block = "  • <i>Сегодня дежурства нет</i>"
     text = (
-        "⚠️ <b>SHIKOYAT</b>\n\n"
+        "⚠️ <b>ЖАЛОБА</b>\n\n"
         f"📅 {day_name}, {today.strftime('%d.%m.%Y')}\n"
-        f"👥 Guruh: <b>{group['name'] if group else '—'}</b>\n\n"
-        f"👤 <b>Bugungi navbatchilar:</b>\n{names_block}\n\n"
-        "📸 Tozalash sifati qoniqarli emas — rasvo joylar aniqlandi."
+        f"👥 Группа: <b>{group['name'] if group else '—'}</b>\n\n"
+        f"👤 <b>Сегодняшние дежурные:</b>\n{names_block}\n\n"
+        "📸 Качество уборки неудовлетворительное — найдены проблемные места."
     )
     return text, employees, group
 
@@ -581,7 +581,7 @@ async def send_complaint(bot: Bot, photo_ids: list[str]) -> tuple[bool, str]:
                 chunk = photo_ids[i : i + 10]
                 media = []
                 for j, fid in enumerate(chunk):
-                    cap = "📷 Shikoyat rasmi" if j == 0 and i == 0 else None
+                    cap = "📷 Фото жалобы" if j == 0 and i == 0 else None
                     media.append(
                         InputMediaPhoto(media=fid, caption=cap)
                         if cap
@@ -591,7 +591,7 @@ async def send_complaint(bot: Bot, photo_ids: list[str]) -> tuple[bool, str]:
         except Exception as e:
             logger.error("Guruhga shikoyat yuborishda xato (%s): %s", group_chat_id, e)
 
-    notify_text = text + "\n\n⚠️ Iltimos, tezda bartaraf eting!"
+    notify_text = text + "\n\n⚠️ Пожалуйста, устраните как можно скорее!"
     for emp in employees:
         tg_id = emp.get("telegram_user_id")
         if not tg_id:
@@ -610,10 +610,10 @@ async def send_complaint(bot: Bot, photo_ids: list[str]) -> tuple[bool, str]:
             logger.error("Xodim %s ga shikoyat xatosi: %s", emp["full_name"], e)
 
     if sent_any:
-        return True, "✅ Shikoyat yuborildi!"
+        return True, "✅ Жалоба отправлена!"
     if not group_ids and not any(e.get("telegram_user_id") for e in employees):
-        return False, "❌ Guruh ulanmagan va navbatchilar botda yo'q."
-    return False, "❌ Shikoyat yuborilmadi. Guruh yoki xodimlarni tekshiring."
+        return False, "❌ Группа не подключена, дежурных в боте нет."
+    return False, "❌ Жалоба не отправлена. Проверьте группу или сотрудников."
 
 
 def build_work_report_message(employee: dict, report: dict) -> str:
@@ -624,15 +624,15 @@ def build_work_report_message(employee: dict, report: dict) -> str:
     report_group = db.get_group_by_id(report.get("group_id") or employee["group_id"])
     gname = report_group["name"] if report_group else "—"
     voluntary = not is_employee_on_duty(employee)
-    voluntary_line = "\n🙋 <i>Ixtiyoriy navbatchilik</i>" if voluntary else ""
+    voluntary_line = "\n🙋 <i>Добровольное дежурство</i>" if voluntary else ""
     return (
-        "🧹 <b>NAVBATCHI HISOBOT</b>\n\n"
+        "🧹 <b>ОТЧЁТ ДЕЖУРНОГО</b>\n\n"
         f"👤 <b>{employee['full_name']}</b>{voluntary_line}\n"
         f"📅 {day_name}, {today.strftime('%d.%m.%Y')}  ⏰ {submit_t}\n"
-        f"👥 Guruh: <b>{gname}</b>\n\n"
-        f"📷 OLDIN: <b>{report.get('before_count') or 0}</b> ta\n"
-        f"📷 KEYIN: <b>{report.get('after_count') or 0}</b> ta\n"
-        f"⭐ Ball: <b>{report.get('score') or 0}</b>"
+        f"👥 Группа: <b>{gname}</b>\n\n"
+        f"📷 ДО: <b>{report.get('before_count') or 0}</b>\n"
+        f"📷 ПОСЛЕ: <b>{report.get('after_count') or 0}</b>\n"
+        f"⭐ Баллы: <b>{report.get('score') or 0}</b>"
     )
 
 
@@ -642,7 +642,7 @@ async def send_work_report_to_groups(
     """Xodim hisobotini barcha ulangan guruhlarga yuborish."""
     group_ids = db.all_group_chat_ids()
     if not group_ids:
-        return False, "Guruh ulanmagan (/setgroup yoki GROUP_CHAT_ID)"
+        return False, "Группа не подключена (/setgroup или GROUP_CHAT_ID)"
 
     text = build_work_report_message(employee, report)
     photos = db.get_report_photos(report["id"])
@@ -655,14 +655,14 @@ async def send_work_report_to_groups(
         try:
             await bot.send_message(gid, text, parse_mode="HTML")
             sent_any = True
-            for label, ids in (("📷 OLDIN", before_ids), ("📷 KEYIN", after_ids)):
+            for label, ids in (("📷 ДО", before_ids), ("📷 ПОСЛЕ", after_ids)):
                 if not ids:
                     continue
                 for i in range(0, len(ids), 10):
                     chunk = ids[i : i + 10]
                     media = []
                     for j, fid in enumerate(chunk):
-                        cap = f"{label} ({len(ids)} ta)" if j == 0 and i == 0 else None
+                        cap = f"{label} ({len(ids)})" if j == 0 and i == 0 else None
                         media.append(
                             InputMediaPhoto(media=fid, caption=cap)
                             if cap
@@ -675,7 +675,7 @@ async def send_work_report_to_groups(
 
     if sent_any:
         return True, ""
-    return False, last_err or "yuborib bo'lmadi"
+    return False, last_err or "не удалось отправить"
 
 
 # ─── /start va yordam ────────────────────────────────────────────────────────
@@ -696,17 +696,17 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
             roster = db.get_all_employees()
             if roster:
                 await message.answer(
-                    "👋 Salom!\n\n"
-                    "🧹 <b>Navbatchi</b> botiga xush kelibsiz.\n"
-                    "Iltimos, o'zingizni tanlang:",
+                    "👋 Здравствуйте!\n\n"
+                    "🧹 Добро пожаловать в бот <b>дежурного</b>.\n"
+                    "Пожалуйста, выберите себя:",
                     parse_mode="HTML",
                     reply_markup=kb.employee_select_keyboard(roster),
                 )
             else:
                 await message.answer(
-                    "👋 Salom!\n\n"
-                    "🧹 Xodimlar ro'yxati topilmadi.\n"
-                    "Administrator bilan bog'laning.",
+                    "👋 Здравствуйте!\n\n"
+                    "🧹 Список сотрудников не найден.\n"
+                    "Обратитесь к администратору.",
                     reply_markup=kb.reply_base_keyboard(),
                 )
             return
@@ -714,7 +714,7 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
         await open_employee_home(message, get_employee_state(user_id))
     except Exception as e:
         logger.exception("/start xatosi: %s", e)
-        await message.answer("❌ Xatolik yuz berdi. /start ni qayta yuboring.")
+        await message.answer("❌ Произошла ошибка. Отправьте /start ещё раз.")
 
 
 @router.callback_query(F.data.startswith("link:"))
@@ -723,21 +723,21 @@ async def link_employee(callback: CallbackQuery) -> None:
     employee_id = int(callback.data.split(":")[1])
     employee = db.get_employee_by_id(employee_id)
     if not employee:
-        await callback.answer("Xodim topilmadi!", show_alert=True)
+        await callback.answer("Сотрудник не найден!", show_alert=True)
         return
 
     db.link_employee_telegram(employee_id, callback.from_user.id)
-    await callback.answer(f"✅ {employee['full_name']} sifatida bog'landi!")
+    await callback.answer(f"✅ Привязано как {employee['full_name']}!")
     await callback.message.edit_text(
-        f"✅ Siz <b>{employee['full_name']}</b> sifatida ro'yxatdan o'tdingiz.",
+        f"✅ Вы зарегистрированы как <b>{employee['full_name']}</b>.",
         parse_mode="HTML",
     )
 
-    await callback.message.answer("📋 Menyudan foydalaning:", reply_markup=kb.reply_base_keyboard())
+    await callback.message.answer("📋 Пользуйтесь меню:", reply_markup=kb.reply_base_keyboard())
     await open_employee_home(callback.message, get_employee_state(callback.from_user.id))
 
 
-@router.message(F.text == kb.BTN_HOME)
+@router.message(F.text.in_(kb.texts(kb.BTN_HOME)))
 async def btn_home_menu(message: Message, state: FSMContext) -> None:
     """Bosh menyu — admin yoki xodim ichki menyusi."""
     await state.clear()
@@ -747,12 +747,12 @@ async def btn_home_menu(message: Message, state: FSMContext) -> None:
         return
     emp_state = get_employee_state(user_id)
     if not emp_state["employee"]:
-        await message.answer("❌ Avval /start bilan ro'yxatdan o'ting.")
+        await message.answer("❌ Сначала зарегистрируйтесь через /start.")
         return
     await open_employee_home(message, emp_state)
 
 
-@router.message(F.text == kb.BTN_ADMIN_DUTY)
+@router.message(F.text.in_(kb.texts(kb.BTN_ADMIN_DUTY)))
 async def reply_admin_duty(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
@@ -763,7 +763,7 @@ async def reply_admin_duty(message: Message) -> None:
     )
 
 
-@router.message(F.text == kb.BTN_ADMIN_REPORTS)
+@router.message(F.text.in_(kb.texts(kb.BTN_ADMIN_REPORTS)))
 async def reply_admin_reports(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
@@ -774,7 +774,7 @@ async def reply_admin_reports(message: Message) -> None:
     )
 
 
-@router.message(F.text == kb.BTN_ADMIN_INFO)
+@router.message(F.text.in_(kb.texts(kb.BTN_ADMIN_INFO)))
 async def reply_admin_info(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
@@ -785,7 +785,7 @@ async def reply_admin_info(message: Message) -> None:
     )
 
 
-@router.message(F.text == kb.BTN_ADMIN_HELP)
+@router.message(F.text.in_(kb.texts(kb.BTN_ADMIN_HELP)))
 async def reply_admin_help(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
@@ -796,19 +796,19 @@ async def reply_admin_help(message: Message) -> None:
     )
 
 
-@router.message(F.text == kb.BTN_MY_DUTY)
+@router.message(F.text.in_(kb.texts(kb.BTN_MY_DUTY)))
 async def reply_admin_my_duty(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
     await open_admin_duty_work(message)
 
 
-@router.message(F.text == kb.BTN_MY_STATUS)
+@router.message(F.text.in_(kb.texts(kb.BTN_MY_STATUS)))
 async def reply_my_status(message: Message) -> None:
     await send_my_status(message)
 
 
-@router.message(F.text == kb.BTN_TODAY_VIEW)
+@router.message(F.text.in_(kb.texts(kb.BTN_TODAY_VIEW)))
 async def reply_today_view(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
@@ -819,24 +819,24 @@ async def reply_today_view(message: Message) -> None:
     )
 
 
-@router.message(F.text == kb.BTN_TODAY_SEND)
+@router.message(F.text.in_(kb.texts(kb.BTN_TODAY_SEND)))
 async def reply_today_send(message: Message, bot: Bot) -> None:
     if not is_admin(message.from_user.id):
         return
     ok = await send_duty_list_to_group(bot, manual=True)
     if ok:
         await message.answer(
-            "✅ Navbatchilar ro'yxati guruhga yuborildi!",
+            "✅ Список дежурных отправлен в группу!",
             reply_markup=kb.admin_duty_reply_keyboard(),
         )
     else:
         await message.answer(
-            "❌ Guruh ulanmagan. Guruhda /setgroup yuboring.",
+            "❌ Группа не подключена. Отправьте /setgroup в группе.",
             reply_markup=kb.admin_duty_reply_keyboard(),
         )
 
 
-@router.message(F.text == kb.BTN_REPORT_TODAY)
+@router.message(F.text.in_(kb.texts(kb.BTN_REPORT_TODAY)))
 async def reply_report_today(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
@@ -847,16 +847,16 @@ async def reply_report_today(message: Message) -> None:
     )
 
 
-@router.message(F.text == kb.BTN_RATING)
+@router.message(F.text.in_(kb.texts(kb.BTN_RATING)))
 async def reply_rating(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
     now = now_tashkent()
     ratings = db.get_monthly_rating(now.year, now.month)
-    lines = [f"🏆 <b>Oylik reyting — {now.strftime('%B %Y')}</b>\n"]
+    lines = [f"🏆 <b>Месячный рейтинг — {now.strftime('%B %Y')}</b>\n"]
     for i, r in enumerate(ratings, 1):
         medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
-        lines.append(f"{medal} <b>{r['full_name']}</b> ({r['group_name']}) — {r['total_score']} ball")
+        lines.append(f"{medal} <b>{r['full_name']}</b> ({r['group_name']}) — {r['total_score']} баллов")
     await message.answer(
         "\n".join(lines),
         parse_mode="HTML",
@@ -864,15 +864,15 @@ async def reply_rating(message: Message) -> None:
     )
 
 
-@router.message(F.text == kb.BTN_EMPLOYEES)
+@router.message(F.text.in_(kb.texts(kb.BTN_EMPLOYEES)))
 async def reply_employees(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
     employees = db.get_all_employees()
-    lines = ["👥 <b>Xodimlar ro'yxati</b>\n"]
+    lines = ["👥 <b>Список сотрудников</b>\n"]
     for e in employees:
         rest = config.DAY_NAMES_UZ_CAP[e["rest_day"]]
-        lines.append(f"• <b>{e['full_name']}</b> — {e['group_name']}, dam: {rest}")
+        lines.append(f"• <b>{e['full_name']}</b> — {e['group_name']}, выходной: {rest}")
     await message.answer(
         "\n".join(lines),
         parse_mode="HTML",
@@ -880,12 +880,12 @@ async def reply_employees(message: Message) -> None:
     )
 
 
-@router.message(F.text == kb.BTN_GROUPS)
+@router.message(F.text.in_(kb.texts(kb.BTN_GROUPS)))
 async def reply_groups(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
     groups = db.get_all_groups()
-    lines = ["🗂️ <b>Navbatchilik guruhlari</b>\n"]
+    lines = ["🗂️ <b>Группы дежурства</b>\n"]
     for g in groups:
         days = ", ".join(config.DAY_NAMES_UZ_CAP[d] for d in g["duty_days_list"])
         emps = db.get_employees_by_group(g["id"])
@@ -900,28 +900,28 @@ async def reply_groups(message: Message) -> None:
 
 def _help_text(is_admin_user: bool) -> str:
     text = (
-        "ℹ️ <b>Yordam</b>\n\n"
-        "🧹 <b>Navbatchi</b> — ombor tozaligi boti.\n\n"
-        "<b>Navbatchilik tartibi:</b>\n"
-        "1️⃣ Ishni boshlash\n"
-        "2️⃣ OLDIN rasm (majburiy)\n"
-        "3️⃣ KEYIN rasm (ixtiyoriy)\n"
-        "4️⃣ Hisobotni yuborish\n\n"
-        "🙋 Reja bo'yicha navbatchi bo'lmagan kunda ham jamoa xodimlari "
-        "<b>ixtiyoriy</b> tozalash qilishi mumkin.\n\n"
-        "<b>Ball tizimi:</b>\n"
-        f"• Vaqtida: +{config.SCORE_ON_TIME} | OLDIN: +{config.SCORE_BEFORE_PHOTO}\n"
-        f"• KEYIN: har bir rasm +{config.SCORE_AFTER_PHOTO} | Avto qabul: +{config.SCORE_ACCEPTED}\n"
-        f"• Yo'q hisobot: {config.SCORE_NO_REPORT}"
+        "ℹ️ <b>Помощь</b>\n\n"
+        "🧹 <b>Дежурный</b> — бот чистоты склада.\n\n"
+        "<b>Порядок дежурства:</b>\n"
+        "1️⃣ Начать работу\n"
+        "2️⃣ Фото ДО (обязательно)\n"
+        "3️⃣ Фото ПОСЛЕ (по желанию)\n"
+        "4️⃣ Отправить отчёт\n\n"
+        "🙋 Даже в день, когда вы не дежурный по графику, сотрудники команды "
+        "могут сделать <b>добровольную</b> уборку.\n\n"
+        "<b>Система баллов:</b>\n"
+        f"• Вовремя: +{config.SCORE_ON_TIME} | ДО: +{config.SCORE_BEFORE_PHOTO}\n"
+        f"• ПОСЛЕ: каждое фото +{config.SCORE_AFTER_PHOTO} | Автопринятие: +{config.SCORE_ACCEPTED}\n"
+        f"• Нет отчёта: {config.SCORE_NO_REPORT}"
     )
     if is_admin_user:
         text += (
-            "\n\n<b>Admin bo'limlari:</b>\n"
-            "📋 Navbatchilik — ro'yxat va guruhga yuborish\n"
-            "📊 Hisobotlar — kunlik va oylik\n"
-            "👥 Ma'lumotnoma — xodimlar va guruhlar\n"
-            "🧹 Navbatchi ishi — sinov rejimi\n"
-            "⚠️ Shikoyat — rasvo joy rasmlari + bugungi navbatchilar"
+            "\n\n<b>Разделы админа:</b>\n"
+            "📋 Дежурство — список и отправка в группу\n"
+            "📊 Отчёты — дневные и месячные\n"
+            "👥 Справочник — сотрудники и группы\n"
+            "🧹 Работа дежурного — тестовый режим\n"
+            "⚠️ Жалоба — фото проблемных мест + сегодняшние дежурные"
         )
     return text
 
@@ -940,7 +940,7 @@ async def cmd_help(message: Message) -> None:
 async def menu_navigate(callback: CallbackQuery) -> None:
     """Ichki menyu — bo'limlar orasida harakat."""
     if not is_admin(callback.from_user.id) and callback.data.startswith("m:adm"):
-        await callback.answer("Ruxsat yo'q!", show_alert=True)
+        await callback.answer("Нет доступа!", show_alert=True)
         return
 
     data = callback.data
@@ -976,14 +976,14 @@ async def menu_navigate(callback: CallbackQuery) -> None:
         st = get_employee_state(callback.from_user.id)
         text = kb.EMP_MAIN_TEXT
         if st["on_duty"] and not st["submitted"]:
-            text += "\n\n✅ Bugun siz <b>navbatchilikdasiz</b>."
+            text += "\n\n✅ Сегодня вы <b>дежурный</b>."
         elif st["can_work"] and not st["on_duty"]:
             text += (
-                "\n\nℹ️ Bugun reja bo'yicha navbatchilik kuningiz <b>emas</b>.\n"
-                "🙋 Lekin <b>ixtiyoriy</b> tozalash qilishingiz mumkin."
+                "\n\nℹ️ Сегодня по графику вы <b>не</b> дежурный.\n"
+                "🙋 Но можете сделать <b>добровольную</b> уборку."
             )
         elif not st["can_work"]:
-            text += "\n\n✅ Bugungi hisobot allaqachon yuborilgan."
+            text += "\n\n✅ Сегодняшний отчёт уже отправлен."
         await _edit_or_send_menu(
             callback,
             text,
@@ -1009,9 +1009,9 @@ async def menu_action(callback: CallbackQuery, state: FSMContext, bot: Bot) -> N
     # Ish jarayoni yo'riqnomasi
     if data.startswith("a:work:hint:"):
         hints = {
-            "a:work:hint:before": "📸 Quyidagi reply tugmani bosing:\n<b>📸 OLDIN rasm yuborish</b>",
-            "a:work:hint:after": "✅ Quyidagi reply tugmani bosing:\n<b>✅ Tozalash tugadi / KEYIN rasmlar</b>",
-            "a:work:hint:submit": "📤 Quyidagi reply tugmani bosing:\n<b>📤 Hisobotni yuborish</b>",
+            "a:work:hint:before": "📸 Нажмите кнопку ниже:\n<b>📸 Отправить фото ДО</b>",
+            "a:work:hint:after": "✅ Нажмите кнопку ниже:\n<b>✅ Уборка закончена / фото ПОСЛЕ</b>",
+            "a:work:hint:submit": "📤 Нажмите кнопку ниже:\n<b>📤 Отправить отчёт</b>",
         }
         await callback.answer()
         await callback.message.answer(hints.get(data, ""), parse_mode="HTML")
@@ -1032,18 +1032,18 @@ async def menu_action(callback: CallbackQuery, state: FSMContext, bot: Bot) -> N
     if data == kb.ACT_STATUS:
         st = get_employee_state(user_id)
         if not st["employee"]:
-            await callback.answer("Ro'yxatdan o'tmagan!", show_alert=True)
+            await callback.answer("Не зарегистрированы!", show_alert=True)
             return
         emp = st["employee"]
         r = st["report"]
         if not r:
-            txt = f"📋 <b>{emp['full_name']}</b>\n\n⏳ Bugun hali ish boshlanmagan."
+            txt = f"📋 <b>{emp['full_name']}</b>\n\n⏳ Сегодня работа ещё не начата."
         else:
             txt = (
                 f"📋 <b>{emp['full_name']}</b>\n\n"
-                f"Holat: {status_emoji(r['status'])} <b>{status_text(r['status'])}</b>\n"
-                f"📷 OLDIN: {r['before_count']} | KEYIN: {r['after_count']}\n"
-                f"⭐ Ball: {r['score']}"
+                f"Статус: {status_emoji(r['status'])} <b>{status_text(r['status'])}</b>\n"
+                f"📷 ДО: {r['before_count']} | ПОСЛЕ: {r['after_count']}\n"
+                f"⭐ Баллы: {r['score']}"
             )
         await callback.answer()
         await callback.message.answer(txt, parse_mode="HTML", reply_markup=kb.admin_result_inline(kb.MENU_EMP_MAIN))
@@ -1051,7 +1051,7 @@ async def menu_action(callback: CallbackQuery, state: FSMContext, bot: Bot) -> N
 
     # Admin amallari
     if not is_admin(user_id):
-        await callback.answer("Ruxsat yo'q!", show_alert=True)
+        await callback.answer("Нет доступа!", show_alert=True)
         return
 
     if data == kb.ACT_TODAY_VIEW:
@@ -1063,15 +1063,15 @@ async def menu_action(callback: CallbackQuery, state: FSMContext, bot: Bot) -> N
         )
     elif data == kb.ACT_TODAY_SEND:
         ok = await send_duty_list_to_group(bot, manual=True)
-        await callback.answer("✅ Yuborildi!" if ok else "❌ Guruh ulanmagan!", show_alert=not ok)
+        await callback.answer("✅ Отправлено!" if ok else "❌ Группа не подключена!", show_alert=not ok)
         if ok:
             await callback.message.answer(
-                "✅ Navbatchilar ro'yxati guruhga yuborildi!",
+                "✅ Список дежурных отправлен в группу!",
                 reply_markup=kb.admin_duty_reply_keyboard(),
             )
         else:
             await callback.message.answer(
-                "❌ Guruh ulanmagan. Guruhda /setgroup yuboring.",
+                "❌ Группа не подключена. Отправьте /setgroup в группе.",
                 reply_markup=kb.admin_duty_reply_keyboard(),
             )
     elif data == kb.ACT_REPORT:
@@ -1084,10 +1084,10 @@ async def menu_action(callback: CallbackQuery, state: FSMContext, bot: Bot) -> N
     elif data == kb.ACT_RATING:
         now = now_tashkent()
         ratings = db.get_monthly_rating(now.year, now.month)
-        lines = [f"🏆 <b>Oylik reyting — {now.strftime('%B %Y')}</b>\n"]
+        lines = [f"🏆 <b>Месячный рейтинг — {now.strftime('%B %Y')}</b>\n"]
         for i, r in enumerate(ratings, 1):
             medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
-            lines.append(f"{medal} <b>{r['full_name']}</b> ({r['group_name']}) — {r['total_score']} ball")
+            lines.append(f"{medal} <b>{r['full_name']}</b> ({r['group_name']}) — {r['total_score']} баллов")
         await callback.answer()
         await callback.message.answer(
             "\n".join(lines),
@@ -1096,10 +1096,10 @@ async def menu_action(callback: CallbackQuery, state: FSMContext, bot: Bot) -> N
         )
     elif data == kb.ACT_EMPLOYEES:
         employees = db.get_all_employees()
-        lines = ["👥 <b>Xodimlar ro'yxati</b>\n"]
+        lines = ["👥 <b>Список сотрудников</b>\n"]
         for e in employees:
             rest = config.DAY_NAMES_UZ_CAP[e["rest_day"]]
-            lines.append(f"• <b>{e['full_name']}</b> — {e['group_name']}, dam: {rest}")
+            lines.append(f"• <b>{e['full_name']}</b> — {e['group_name']}, выходной: {rest}")
         await callback.answer()
         await callback.message.answer(
             "\n".join(lines),
@@ -1108,7 +1108,7 @@ async def menu_action(callback: CallbackQuery, state: FSMContext, bot: Bot) -> N
         )
     elif data == kb.ACT_GROUPS:
         groups = db.get_all_groups()
-        lines = ["🗂️ <b>Navbatchilik guruhlari</b>\n"]
+        lines = ["🗂️ <b>Группы дежурства</b>\n"]
         for g in groups:
             days = ", ".join(config.DAY_NAMES_UZ_CAP[d] for d in g["duty_days_list"])
             emps = db.get_employees_by_group(g["id"])
@@ -1154,7 +1154,7 @@ async def cmd_sync_hub(message: Message) -> None:
     n = await reconcile_today_reports_from_hub()
     n += await apply_known_report_fixes()
     await message.answer(
-        f"✅ Hub sinxron: <b>{n}</b> ta hisobot tiklandi.\n\n{build_evening_message()}",
+        f"✅ Синхронизация хаба: восстановлено <b>{n}</b> отчёт(ов).\n\n{build_evening_message()}",
         parse_mode="HTML",
         reply_markup=kb.admin_reports_reply_keyboard(),
     )
@@ -1168,9 +1168,9 @@ async def cmd_restore_report(message: Message) -> None:
     parts = (message.text or "").split()
     if len(parts) < 6:
         await message.answer(
-            "Foydalanish:\n"
+            "Использование:\n"
             "<code>/restore_report Mustafoev Abdullo 290 13 10</code>\n"
-            "yoki sana bilan:\n"
+            "или с датой:\n"
             "<code>/restore_report Mustafoev Abdullo 290 13 10 2026-08-24</code>",
             parse_mode="HTML",
         )
@@ -1184,7 +1184,7 @@ async def cmd_restore_report(message: Message) -> None:
         before_count = int(parts[4])
         after_count = int(parts[5])
     except (ValueError, IndexError):
-        await message.answer("❌ Noto'g'ri format.")
+        await message.answer("❌ Неверный формат.")
         return
     restored = await restore_report_manual(
         name,
@@ -1194,11 +1194,11 @@ async def cmd_restore_report(message: Message) -> None:
         after_count=after_count,
     )
     if not restored:
-        await message.answer(f"❌ Xodim topilmadi: {name}")
+        await message.answer(f"❌ Сотрудник не найден: {name}")
         return
     await message.answer(
-        f"✅ Tiklandi: <b>{name}</b> — {score} ball ({day})\n"
-        f"OLDIN {before_count}, KEYIN {after_count}",
+        f"✅ Восстановлено: <b>{name}</b> — {score} баллов ({day})\n"
+        f"ДО {before_count}, ПОСЛЕ {after_count}",
         parse_mode="HTML",
         reply_markup=kb.admin_reports_reply_keyboard(),
     )
@@ -1209,10 +1209,10 @@ async def cmd_replay_guruh(message: Message, bot: Bot) -> None:
     """Admin: bugungi ish hisobotlarini guruhga qayta yuborish."""
     if not is_admin(message.from_user.id):
         return
-    await message.answer("📤 Bugungi hisobotlar guruhga yuborilmoqda...")
+    await message.answer("📤 Сегодняшние отчёты отправляются в группу...")
     n = await replay_today_work_reports_to_groups(bot)
     await message.answer(
-        f"✅ Tayyor: <b>{n}</b> ta hisobot guruhga yuborildi.",
+        f"✅ Готово: в группу отправлено <b>{n}</b> отчёт(ов).",
         parse_mode="HTML",
         reply_markup=kb.admin_duty_reply_keyboard(),
     )
@@ -1224,10 +1224,10 @@ async def cmd_rating(message: Message) -> None:
         return
     now = now_tashkent()
     ratings = db.get_monthly_rating(now.year, now.month)
-    lines = [f"🏆 <b>Oylik reyting — {now.strftime('%B %Y')}</b>\n"]
+    lines = [f"🏆 <b>Месячный рейтинг — {now.strftime('%B %Y')}</b>\n"]
     for i, r in enumerate(ratings, 1):
         medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
-        lines.append(f"{medal} <b>{r['full_name']}</b> ({r['group_name']}) — {r['total_score']} ball")
+        lines.append(f"{medal} <b>{r['full_name']}</b> ({r['group_name']}) — {r['total_score']} баллов")
     await message.answer(
         "\n".join(lines),
         parse_mode="HTML",
@@ -1240,10 +1240,10 @@ async def cmd_employees(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
     employees = db.get_all_employees()
-    lines = ["👥 <b>Xodimlar ro'yxati</b>\n"]
+    lines = ["👥 <b>Список сотрудников</b>\n"]
     for e in employees:
         rest = config.DAY_NAMES_UZ_CAP[e["rest_day"]]
-        lines.append(f"• <b>{e['full_name']}</b> — {e['group_name']}, dam: {rest}")
+        lines.append(f"• <b>{e['full_name']}</b> — {e['group_name']}, выходной: {rest}")
     await message.answer(
         "\n".join(lines),
         parse_mode="HTML",
@@ -1256,7 +1256,7 @@ async def cmd_groups(message: Message) -> None:
     if not is_admin(message.from_user.id):
         return
     groups = db.get_all_groups()
-    lines = ["🗂️ <b>Navbatchilik guruhlari</b>\n"]
+    lines = ["🗂️ <b>Группы дежурства</b>\n"]
     for g in groups:
         days = ", ".join(config.DAY_NAMES_UZ_CAP[d] for d in g["duty_days_list"])
         emps = db.get_employees_by_group(g["id"])
@@ -1276,14 +1276,14 @@ async def cmd_setgroup(message: Message, bot: Bot) -> None:
         return
     if message.chat.type not in ("group", "supergroup"):
         await message.answer(
-            "❌ Bu buyruq faqat <b>guruh ichida</b> ishlaydi.\n"
-            "Botni guruhga qo'shing va u yerda /setgroup yuboring.",
+            "❌ Эта команда работает только <b>внутри группы</b>.\n"
+            "Добавьте бота в группу и отправьте там /setgroup.",
             parse_mode="HTML",
         )
         return
     await register_group_chat(bot, message.chat.id, message.chat.title)
     await message.answer(
-        f"✅ Guruh ulandi!\n🆔 <code>{message.chat.id}</code>",
+        f"✅ Группа подключена!\n🆔 <code>{message.chat.id}</code>",
         parse_mode="HTML",
     )
 
@@ -1304,7 +1304,7 @@ async def bot_added_to_group(event: ChatMemberUpdated, bot: Bot) -> None:
 
 # ─── Ishni boshlash ──────────────────────────────────────────────────────────
 
-@router.message(F.text.in_({kb.BTN_WORK_START, "▶️ Ishni boshlash"}))
+@router.message(F.text.in_(kb.texts(kb.BTN_WORK_START)))
 async def start_work(message: Message, state: FSMContext) -> None:
     if is_admin(message.from_user.id):
         db.ensure_admin_demo_employee(message.from_user.id)
@@ -1313,7 +1313,7 @@ async def start_work(message: Message, state: FSMContext) -> None:
 
 # ─── Foto-hisobot jarayoni ───────────────────────────────────────────────────
 
-@router.message(F.text.in_({kb.BTN_WORK_BEFORE, "📸 OLDIN rasm yuborish"}))
+@router.message(F.text.in_(kb.texts(kb.BTN_WORK_BEFORE)))
 async def btn_before_photos(message: Message, state: FSMContext) -> None:
     if is_admin(message.from_user.id):
         db.ensure_admin_demo_employee(message.from_user.id)
@@ -1322,14 +1322,14 @@ async def btn_before_photos(message: Message, state: FSMContext) -> None:
         return
     report = db.get_report(employee["id"], today_str())
     if not report or report["status"] != "started":
-        await message.answer("❌ Avval ▶️ Ishni boshlash tugmasini bosing.")
+        await message.answer("❌ Сначала нажмите ▶️ Начать работу.")
         return
     await state.set_state(ReportStates.waiting_before)
     await state.update_data(report_id=report["id"])
     await message.answer(
-        "📸 <b>OLDIN</b> rasmlarni yuboring.\n"
-        "Bir yoki bir nechta rasm yuborishingiz mumkin.\n"
-        "Tugagach ✅ Tozalash tugadi tugmasini bosing.",
+        "📸 Отправьте фото <b>ДО</b>.\n"
+        "Можно отправить одно или несколько фото.\n"
+        "Когда закончите, нажмите ✅ Уборка закончена.",
         parse_mode="HTML",
     )
 
@@ -1348,7 +1348,7 @@ async def receive_before_photo(message: Message, state: FSMContext) -> None:
                 report_id = report["id"]
                 await state.update_data(report_id=report_id)
     if not report_id:
-        await message.answer("❌ Avval ▶️ Ishni boshlash tugmasini bosing.")
+        await message.answer("❌ Сначала нажмите ▶️ Начать работу.")
         return
     file_id = message.photo[-1].file_id
     db.add_photo(report_id, file_id, "before")
@@ -1359,12 +1359,12 @@ async def receive_before_photo(message: Message, state: FSMContext) -> None:
     if not report:
         return
     await message.answer(
-        f"✅ OLDIN rasm qabul qilindi! (jami: {report['before_count']})\n"
-        "Yana rasm yuborishingiz yoki ✅ Tozalash tugadi tugmasini bosishingiz mumkin."
+        f"✅ Фото ДО принято! (всего: {report['before_count']})\n"
+        "Можно отправить ещё фото или нажать ✅ Уборка закончена."
     )
 
 
-@router.message(F.text.in_({kb.BTN_WORK_AFTER, "✅ Tozalash tugadi / KEYIN rasmlar"}))
+@router.message(F.text.in_(kb.texts(kb.BTN_WORK_AFTER)))
 async def btn_after_photos(message: Message, state: FSMContext) -> None:
     if is_admin(message.from_user.id):
         db.ensure_admin_demo_employee(message.from_user.id)
@@ -1373,19 +1373,19 @@ async def btn_after_photos(message: Message, state: FSMContext) -> None:
         return
     report = db.get_report(employee["id"], today_str())
     if not report or report["status"] != "started":
-        await message.answer("❌ Avval ishni boshlang.")
+        await message.answer("❌ Сначала начните работу.")
         return
     if report["before_count"] == 0:
         await message.answer(
-            "❌ Kamida bitta <b>OLDIN</b> rasm yuborishingiz shart!",
+            "❌ Нужно отправить хотя бы одно фото <b>ДО</b>!",
             parse_mode="HTML",
         )
         return
     await state.set_state(ReportStates.collecting_after)
     await state.update_data(report_id=report["id"])
     await message.answer(
-        "📸 Endi <b>KEYIN</b> rasmlarni yuboring (ixtiyoriy).\n"
-        "Tugagach 📤 Hisobotni yuborish tugmasini bosing.",
+        "📸 Теперь отправьте фото <b>ПОСЛЕ</b> (по желанию).\n"
+        "Когда закончите, нажмите 📤 Отправить отчёт.",
         parse_mode="HTML",
     )
 
@@ -1408,14 +1408,14 @@ async def receive_after_photo(message: Message, state: FSMContext) -> None:
     if not report:
         return
     await message.answer(
-        f"✅ KEYIN rasm qabul qilindi! (jami: {report['after_count']})\n"
-        "Yana rasm yuborishingiz yoki 📤 Hisobotni yuborish tugmasini bosishingiz mumkin."
+        f"✅ Фото ПОСЛЕ принято! (всего: {report['after_count']})\n"
+        "Можно отправить ещё фото или нажать 📤 Отправить отчёт."
     )
 
 
 # ─── Admin shikoyat ──────────────────────────────────────────────────────────
 
-@router.message(F.text == kb.BTN_COMPLAINT)
+@router.message(F.text.in_(kb.texts(kb.BTN_COMPLAINT)))
 async def start_complaint(message: Message, state: FSMContext) -> None:
     if not is_admin(message.from_user.id):
         return
@@ -1425,9 +1425,9 @@ async def start_complaint(message: Message, state: FSMContext) -> None:
     names = ", ".join(e["full_name"] for e in employees) if employees else "—"
     await message.answer(
         text
-        + "\n\n📸 <b>Rasvo joylarning rasmlarini yuboring.</b>\n"
-        f"Tayyor bo'lgach — <b>{kb.BTN_COMPLAINT_SEND}</b> tugmasini bosing.\n\n"
-        f"👤 Navbatchilar: {names}",
+        + "\n\n📸 <b>Отправьте фото проблемных мест.</b>\n"
+        f"Когда будете готовы — нажмите <b>{kb.BTN_COMPLAINT_SEND}</b>.\n\n"
+        f"👤 Дежурные: {names}",
         parse_mode="HTML",
         reply_markup=kb.admin_complaint_keyboard(),
     )
@@ -1442,33 +1442,33 @@ async def complaint_add_photo(message: Message, state: FSMContext) -> None:
     photos.append(message.photo[-1].file_id)
     await state.update_data(complaint_photos=photos)
     await message.answer(
-        f"✅ Rasm qabul qilindi! (jami: {len(photos)} ta)\n"
-        f"Tayyor bo'lgach — <b>{kb.BTN_COMPLAINT_SEND}</b> bosing.",
+        f"✅ Фото принято! (всего: {len(photos)})\n"
+        f"Когда будете готовы — нажмите <b>{kb.BTN_COMPLAINT_SEND}</b>.",
         parse_mode="HTML",
     )
 
 
-@router.message(ComplaintStates.collecting_photos, F.text == kb.BTN_COMPLAINT_SEND)
+@router.message(ComplaintStates.collecting_photos, F.text.in_(kb.texts(kb.BTN_COMPLAINT_SEND)))
 async def complaint_submit(message: Message, state: FSMContext, bot: Bot) -> None:
     if not is_admin(message.from_user.id):
         return
     data = await state.get_data()
     photos: list[str] = list(data.get("complaint_photos", []))
     if not photos:
-        await message.answer("❌ Kamida bitta rasm yuboring!")
+        await message.answer("❌ Отправьте хотя бы одно фото!")
         return
     ok, result = await send_complaint(bot, photos)
     await state.clear()
     await message.answer(result, reply_markup=kb.admin_reply_keyboard())
 
 
-@router.message(ComplaintStates.collecting_photos, F.text == kb.BTN_COMPLAINT_CANCEL)
+@router.message(ComplaintStates.collecting_photos, F.text.in_(kb.texts(kb.BTN_COMPLAINT_CANCEL)))
 async def complaint_cancel(message: Message, state: FSMContext) -> None:
     if not is_admin(message.from_user.id):
         return
     await state.clear()
     await message.answer(
-        "❌ Shikoyat bekor qilindi.",
+        "❌ Жалоба отменена.",
         reply_markup=kb.admin_reply_keyboard(),
     )
 
@@ -1502,7 +1502,7 @@ async def receive_photo_without_state(message: Message, state: FSMContext) -> No
         await receive_after_photo(message, state)
 
 
-@router.message(F.text.in_({kb.BTN_WORK_SUBMIT, "📤 Hisobotni yuborish"}))
+@router.message(F.text.in_(kb.texts(kb.BTN_WORK_SUBMIT)))
 async def submit_report(message: Message, state: FSMContext, bot: Bot) -> None:
     if is_admin(message.from_user.id):
         db.ensure_admin_demo_employee(message.from_user.id)
@@ -1511,17 +1511,17 @@ async def submit_report(message: Message, state: FSMContext, bot: Bot) -> None:
         return
     report = db.get_report(employee["id"], today_str())
     if not report or report["status"] != "started":
-        await message.answer("❌ Avval ishni boshlang va rasmlarni yuboring.")
+        await message.answer("❌ Сначала начните работу и отправьте фото.")
         return
     if report["before_count"] == 0:
-        await message.answer("❌ Kamida bitta OLDIN rasm kerak!")
+        await message.answer("❌ Нужно хотя бы одно фото ДО!")
         return
 
     score = calculate_submit_score(report["before_count"], report["after_count"])
     now = datetime.now().isoformat()
     updated = db.try_submit_report(report["id"], score=score, submit_time=now)
     if not updated:
-        await message.answer("ℹ️ Bu hisobot allaqachon yuborilgan.")
+        await message.answer("ℹ️ Этот отчёт уже отправлен.")
         return
     tg_id = int((db.get_employee_by_id(updated["employee_id"]) or {}).get("telegram_user_id") or 0)
     push_session_end_background(tg_id=tg_id, bot_key="navbatchi", activity_type="navbatchi")
@@ -1545,11 +1545,11 @@ async def submit_report(message: Message, state: FSMContext, bot: Bot) -> None:
         else kb.reply_base_keyboard()
     )
     await message.answer(
-        f"✅ <b>Hisobot qabul qilindi!</b>\n\n"
-        f"📷 OLDIN: {updated['before_count']} ta\n"
-        f"📷 KEYIN: {updated['after_count']} ta\n"
-        f"⭐ Ball: {updated['score']}"
-        + (f"\n\n📢 Guruhga yuborildi." if group_ok else f"\n\n⚠️ Guruhga yuborilmadi: {group_err}"),
+        f"✅ <b>Отчёт принят!</b>\n\n"
+        f"📷 ДО: {updated['before_count']}\n"
+        f"📷 ПОСЛЕ: {updated['after_count']}\n"
+        f"⭐ Баллы: {updated['score']}"
+        + (f"\n\n📢 Отправлено в группу." if group_ok else f"\n\n⚠️ Не отправлено в группу: {group_err}"),
         reply_markup=home_markup,
     )
 
@@ -1563,24 +1563,24 @@ def build_morning_message() -> str:
     day_name = config.DAY_NAMES_UZ_CAP[today.weekday()]
 
     if not group:
-        return f"📅 <b>{day_name}</b>\n\nℹ️ Bugun navbatchilik yo'q."
+        return f"📅 <b>{day_name}</b>\n\nℹ️ Сегодня дежурства нет."
 
     lines = [
-        f"🌅 <b>Bugungi navbatchilik</b>",
+        f"🌅 <b>Сегодняшнее дежурство</b>",
         f"📅 {day_name}, {today.strftime('%d.%m.%Y')}",
-        f"👥 Guruh: <b>{group['name']}</b>",
+        f"👥 Группа: <b>{group['name']}</b>",
         "",
-        "👤 Navbatchilar:",
+        "👤 Дежурные:",
     ]
     for e in employees:
         rest_note = ""
         if e["rest_day"] == today.weekday():
-            rest_note = " (dam olish)"
+            rest_note = " (выходной)"
         lines.append(f"  • <b>{e['full_name']}</b>{rest_note}")
 
     lines += [
         "",
-        "📌 Eslatma: botga kirib ▶️ Ishni boshlash tugmasini bosing!",
+        "📌 Напоминание: зайдите в бота и нажмите ▶️ Начать работу!",
     ]
     return "\n".join(lines)
 
@@ -1592,13 +1592,13 @@ def build_evening_message() -> str:
     reports = {r["employee_id"]: r for r in db.get_today_reports(today)}
 
     if not group:
-        return "🧹 Bugun navbatchilik yo'q edi."
+        return "🧹 Сегодня дежурства не было."
 
     lines = [
-        "🧹 <b>Bugungi navbatchilik yakuni</b>",
-        f"👥 Guruh: <b>{group['name']}</b>",
+        "🧹 <b>Итог сегодняшнего дежурства</b>",
+        f"👥 Группа: <b>{group['name']}</b>",
         "",
-        "👤 Xodimlar:",
+        "👤 Сотрудники:",
     ]
 
     for e in employees:
@@ -1607,9 +1607,9 @@ def build_evening_message() -> str:
             emoji = status_emoji(r["status"])
             label = status_text(r["status"])
             score = r["score"]
-            lines.append(f"  • <b>{e['full_name']}</b> — {emoji} {label} — {score} ball")
+            lines.append(f"  • <b>{e['full_name']}</b> — {emoji} {label} — {score} баллов")
         else:
-            lines.append(f"  • <b>{e['full_name']}</b> — ⏳ hali yubormadi")
+            lines.append(f"  • <b>{e['full_name']}</b> — ⏳ ещё не отправил")
 
     return "\n".join(lines)
 

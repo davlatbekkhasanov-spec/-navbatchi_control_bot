@@ -16,7 +16,7 @@ from employee_registry import (
 
 # Boshlang'ich xodimlar va guruhlar (korporativ: familiya + ism)
 SEED_EMPLOYEES = [
-    ("Ruziboev Sindor", 2, 2),       # chorshanba, 2-guruh
+    ("Azatova Dilnoza", 2, 2),       # chorshanba, 2-guruh
     ("Toxirov Muslimbek", 6, 1),     # yakshanba, 1-guruh
     ("Ravshanov Ziyodullo", 4, 2),   # juma, 2-guruh
     ("Mustafoev Abdullo", 3, 1),     # payshanba, 1-guruh

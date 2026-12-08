@@ -66,21 +66,21 @@ SCORE_NO_REPORT = -30
 
 # Hafta kunlari (0 = dushanba)
 DAY_NAMES_UZ = {
-    0: "dushanba",
-    1: "seshanba",
-    2: "chorshanba",
-    3: "payshanba",
-    4: "juma",
-    5: "shanba",
-    6: "yakshanba",
+    0: "понедельник",
+    1: "вторник",
+    2: "среда",
+    3: "четверг",
+    4: "пятница",
+    5: "суббота",
+    6: "воскресенье",
 }
 
 DAY_NAMES_UZ_CAP = {
-    0: "Dushanba",
-    1: "Seshanba",
-    2: "Chorshanba",
-    3: "Payshanba",
-    4: "Juma",
-    5: "Shanba",
-    6: "Yakshanba",
+    0: "Понедельник",
+    1: "Вторник",
+    2: "Среда",
+    3: "Четверг",
+    4: "Пятница",
+    5: "Суббота",
+    6: "Воскресенье",
 }

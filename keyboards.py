@@ -1,4 +1,4 @@
-"""Bot klaviaturalari — ichki (nested) menyu tizimi."""
+"""Клавиатуры бота — вложенное меню."""
 
 from aiogram.types import (
     InlineKeyboardButton,
@@ -9,34 +9,63 @@ from aiogram.types import (
 
 from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
-# ─── Doimiy reply tugma ──────────────────────────────────────────────────────
-BTN_HOME = "🏠 Bosh menyu"
+# ─── Постоянные reply-кнопки ─────────────────────────────────────────────────
+BTN_HOME = "🏠 Главное меню"
 
-# Admin reply bo'limlari (pastda doim ko'rinadi)
-BTN_ADMIN_DUTY = "📋 Navbatchilik"
-BTN_ADMIN_REPORTS = "📊 Hisobotlar"
-BTN_ADMIN_INFO = "👥 Ma'lumotnoma"
-BTN_ADMIN_HELP = "ℹ️ Yordam"
-BTN_MY_DUTY = "🧹 Navbatchi ishi"
-BTN_MY_STATUS = "📋 Mening holatim"
-BTN_TODAY_VIEW = "📋 Bugungi navbatchilar"
-BTN_TODAY_SEND = "📤 Guruhga yuborish"
-BTN_REPORT_TODAY = "📊 Bugungi hisobot"
-BTN_RATING = "🏆 Oylik reyting"
-BTN_EMPLOYEES = "👥 Xodimlar ro'yxati"
-BTN_GROUPS = "🗂️ Navbatchi guruhlari"
-BTN_COMPLAINT = "⚠️ Shikoyat"
-BTN_COMPLAINT_SEND = "📤 Shikoyatni yuborish"
-BTN_COMPLAINT_CANCEL = "❌ Bekor qilish"
+BTN_ADMIN_DUTY = "📋 Дежурство"
+BTN_ADMIN_REPORTS = "📊 Отчёты"
+BTN_ADMIN_INFO = "👥 Справочник"
+BTN_ADMIN_HELP = "ℹ️ Помощь"
+BTN_MY_DUTY = "🧹 Работа дежурного"
+BTN_MY_STATUS = "📋 Мой статус"
+BTN_TODAY_VIEW = "📋 Сегодняшние дежурные"
+BTN_TODAY_SEND = "📤 Отправить в группу"
+BTN_REPORT_TODAY = "📊 Отчёт за сегодня"
+BTN_RATING = "🏆 Месячный рейтинг"
+BTN_EMPLOYEES = "👥 Список сотрудников"
+BTN_GROUPS = "🗂️ Группы дежурных"
+BTN_COMPLAINT = "⚠️ Жалоба"
+BTN_COMPLAINT_SEND = "📤 Отправить жалобу"
+BTN_COMPLAINT_CANCEL = "❌ Отмена"
 
-# Eski reply tugmalar (ish jarayoni uchun)
-BTN_WORK_START = "▶️ Ishni boshlash"
-BTN_WORK_BEFORE = "📸 OLDIN rasm yuborish"
-BTN_WORK_AFTER = "✅ Tozalash tugadi / KEYIN rasmlar"
-BTN_WORK_SUBMIT = "📤 Hisobotni yuborish"
+BTN_WORK_START = "▶️ Начать работу"
+BTN_WORK_BEFORE = "📸 Отправить фото ДО"
+BTN_WORK_AFTER = "✅ Уборка закончена / фото ПОСЛЕ"
+BTN_WORK_SUBMIT = "📤 Отправить отчёт"
 
-# ─── Inline callback kalitlari ───────────────────────────────────────────────
-# Menyu navigatsiya: m:*
+# Старые тексты кнопок (алиасы, чтобы старая клавиатура продолжала работать)
+_BTN_OLD: dict[str, tuple[str, ...]] = {
+    BTN_HOME: ("🏠 Bosh menyu",),
+    BTN_ADMIN_DUTY: ("📋 Navbatchilik",),
+    BTN_ADMIN_REPORTS: ("📊 Hisobotlar",),
+    BTN_ADMIN_INFO: ("👥 Ma'lumotnoma",),
+    BTN_ADMIN_HELP: ("ℹ️ Yordam",),
+    BTN_MY_DUTY: ("🧹 Navbatchi ishi",),
+    BTN_MY_STATUS: ("📋 Mening holatim",),
+    BTN_TODAY_VIEW: ("📋 Bugungi navbatchilar",),
+    BTN_TODAY_SEND: ("📤 Guruhga yuborish",),
+    BTN_REPORT_TODAY: ("📊 Bugungi hisobot",),
+    BTN_RATING: ("🏆 Oylik reyting",),
+    BTN_EMPLOYEES: ("👥 Xodimlar ro'yxati",),
+    BTN_GROUPS: ("🗂️ Navbatchi guruhlari",),
+    BTN_COMPLAINT: ("⚠️ Shikoyat",),
+    BTN_COMPLAINT_SEND: ("📤 Shikoyatni yuborish",),
+    BTN_COMPLAINT_CANCEL: ("❌ Bekor qilish",),
+    BTN_WORK_START: ("▶️ Ishni boshlash",),
+    BTN_WORK_BEFORE: ("📸 OLDIN rasm yuborish",),
+    BTN_WORK_AFTER: ("✅ Tozalash tugadi / KEYIN rasmlar",),
+    BTN_WORK_SUBMIT: ("📤 Hisobotni yuborish",),
+}
+
+
+def texts(*current: str) -> set[str]:
+    out = set(current)
+    for t in current:
+        out.update(_BTN_OLD.get(t, ()))
+    return out
+
+
+# ─── Inline callback keys ────────────────────────────────────────────────────
 MENU_ADMIN_MAIN = "m:adm:main"
 MENU_ADMIN_DUTY = "m:adm:duty"
 MENU_ADMIN_REPORTS = "m:adm:reports"
@@ -45,7 +74,6 @@ MENU_ADMIN_INFO = "m:adm:info"
 MENU_EMP_MAIN = "m:emp:main"
 MENU_EMP_WORK = "m:emp:work"
 
-# Amallar: a:*
 ACT_TODAY_VIEW = "a:today:view"
 ACT_TODAY_SEND = "a:today:send"
 ACT_REPORT = "a:report"
@@ -58,7 +86,6 @@ ACT_WORK_START = "a:work:start"
 
 
 def admin_reply_keyboard() -> ReplyKeyboardMarkup:
-    """Admin — pastda doim ko'rinadigan tugmalar."""
     builder = ReplyKeyboardBuilder()
     builder.row(
         KeyboardButton(text=BTN_ADMIN_DUTY),
@@ -78,7 +105,6 @@ def admin_reply_keyboard() -> ReplyKeyboardMarkup:
 
 
 def admin_complaint_keyboard() -> ReplyKeyboardMarkup:
-    """Shikoyat yuborish jarayoni."""
     builder = ReplyKeyboardBuilder()
     builder.row(KeyboardButton(text=BTN_COMPLAINT_SEND))
     builder.row(KeyboardButton(text=BTN_COMPLAINT_CANCEL))
@@ -91,7 +117,6 @@ def employee_duty_reply_keyboard(
     has_started: bool = False,
     submitted: bool = False,
 ) -> ReplyKeyboardMarkup:
-    """Navbatchi ish jarayoni — xodim va admin sinov uchun."""
     if has_started:
         return work_reply_keyboard()
     if submitted:
@@ -100,7 +125,6 @@ def employee_duty_reply_keyboard(
 
 
 def admin_duty_reply_keyboard() -> ReplyKeyboardMarkup:
-    """Navbatchilik bo'limi tugmalari."""
     builder = ReplyKeyboardBuilder()
     builder.row(
         KeyboardButton(text=BTN_TODAY_VIEW),
@@ -111,7 +135,6 @@ def admin_duty_reply_keyboard() -> ReplyKeyboardMarkup:
 
 
 def admin_reports_reply_keyboard() -> ReplyKeyboardMarkup:
-    """Hisobotlar bo'limi tugmalari."""
     builder = ReplyKeyboardBuilder()
     builder.row(
         KeyboardButton(text=BTN_REPORT_TODAY),
@@ -122,7 +145,6 @@ def admin_reports_reply_keyboard() -> ReplyKeyboardMarkup:
 
 
 def admin_info_reply_keyboard() -> ReplyKeyboardMarkup:
-    """Ma'lumotnoma bo'limi tugmalari."""
     builder = ReplyKeyboardBuilder()
     builder.row(
         KeyboardButton(text=BTN_EMPLOYEES),
@@ -133,16 +155,14 @@ def admin_info_reply_keyboard() -> ReplyKeyboardMarkup:
 
 
 def reply_base_keyboard(*extra_rows: list[str]) -> ReplyKeyboardMarkup:
-    """Asosiy reply klaviatura + ixtiyoriy qo'shimcha qatorlar."""
     builder = ReplyKeyboardBuilder()
     for row in extra_rows:
         builder.row(*[KeyboardButton(text=t) for t in row])
     builder.row(KeyboardButton(text=BTN_HOME))
-    return builder.as_markup(resize_keyboard=True, input_field_placeholder="🏠 Bosh menyu...")
+    return builder.as_markup(resize_keyboard=True, input_field_placeholder="🏠 Главное меню...")
 
 
 def work_reply_keyboard() -> ReplyKeyboardMarkup:
-    """Navbatchilik ish jarayoni reply tugmalari."""
     return reply_base_keyboard(
         [BTN_WORK_BEFORE],
         [BTN_WORK_AFTER],
@@ -151,7 +171,6 @@ def work_reply_keyboard() -> ReplyKeyboardMarkup:
 
 
 def employee_select_keyboard(employees: list[dict]) -> InlineKeyboardMarkup:
-    """Xodimni tanlash (birinchi marta bog'lash)."""
     builder = InlineKeyboardBuilder()
     for emp in employees:
         builder.row(
@@ -164,20 +183,18 @@ def employee_select_keyboard(employees: list[dict]) -> InlineKeyboardMarkup:
 
 
 def _back_row(target: str) -> InlineKeyboardButton:
-    return InlineKeyboardButton(text="◀️ Orqaga", callback_data=target)
+    return InlineKeyboardButton(text="◀️ Назад", callback_data=target)
 
-
-# ─── Admin ichki menyu ───────────────────────────────────────────────────────
 
 def admin_main_inline() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
-        InlineKeyboardButton(text="📋 Navbatchilik", callback_data=MENU_ADMIN_DUTY),
-        InlineKeyboardButton(text="📊 Hisobotlar", callback_data=MENU_ADMIN_REPORTS),
+        InlineKeyboardButton(text="📋 Дежурство", callback_data=MENU_ADMIN_DUTY),
+        InlineKeyboardButton(text="📊 Отчёты", callback_data=MENU_ADMIN_REPORTS),
     )
     builder.row(
-        InlineKeyboardButton(text="👥 Ma'lumotnoma", callback_data=MENU_ADMIN_INFO),
-        InlineKeyboardButton(text="ℹ️ Yordam", callback_data=ACT_HELP),
+        InlineKeyboardButton(text="👥 Справочник", callback_data=MENU_ADMIN_INFO),
+        InlineKeyboardButton(text="ℹ️ Помощь", callback_data=ACT_HELP),
     )
     return builder.as_markup()
 
@@ -185,10 +202,10 @@ def admin_main_inline() -> InlineKeyboardMarkup:
 def admin_duty_inline() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
-        InlineKeyboardButton(text="📋 Bugungi navbatchilar", callback_data=ACT_TODAY_VIEW)
+        InlineKeyboardButton(text="📋 Сегодняшние дежурные", callback_data=ACT_TODAY_VIEW)
     )
     builder.row(
-        InlineKeyboardButton(text="📤 Guruhga yuborish", callback_data=ACT_TODAY_SEND)
+        InlineKeyboardButton(text="📤 Отправить в группу", callback_data=ACT_TODAY_SEND)
     )
     builder.row(_back_row(MENU_ADMIN_MAIN))
     return builder.as_markup()
@@ -197,10 +214,10 @@ def admin_duty_inline() -> InlineKeyboardMarkup:
 def admin_reports_inline() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
-        InlineKeyboardButton(text="📊 Bugungi hisobot", callback_data=ACT_REPORT)
+        InlineKeyboardButton(text="📊 Отчёт за сегодня", callback_data=ACT_REPORT)
     )
     builder.row(
-        InlineKeyboardButton(text="🏆 Oylik reyting", callback_data=ACT_RATING)
+        InlineKeyboardButton(text="🏆 Месячный рейтинг", callback_data=ACT_RATING)
     )
     builder.row(_back_row(MENU_ADMIN_MAIN))
     return builder.as_markup()
@@ -209,23 +226,20 @@ def admin_reports_inline() -> InlineKeyboardMarkup:
 def admin_info_inline() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.row(
-        InlineKeyboardButton(text="👥 Xodimlar ro'yxati", callback_data=ACT_EMPLOYEES)
+        InlineKeyboardButton(text="👥 Список сотрудников", callback_data=ACT_EMPLOYEES)
     )
     builder.row(
-        InlineKeyboardButton(text="🗂️ Navbatchi guruhlari", callback_data=ACT_GROUPS)
+        InlineKeyboardButton(text="🗂️ Группы дежурных", callback_data=ACT_GROUPS)
     )
     builder.row(_back_row(MENU_ADMIN_MAIN))
     return builder.as_markup()
 
 
 def admin_result_inline(back_to: str = MENU_ADMIN_MAIN) -> InlineKeyboardMarkup:
-    """Natija xabaridan keyin qaytish tugmasi."""
     builder = InlineKeyboardBuilder()
     builder.row(_back_row(back_to))
     return builder.as_markup()
 
-
-# ─── Xodim ichki menyu ───────────────────────────────────────────────────────
 
 def employee_main_inline(
     *,
@@ -237,56 +251,53 @@ def employee_main_inline(
     if can_work:
         if not has_started:
             builder.row(
-                InlineKeyboardButton(text="▶️ Ishni boshlash", callback_data=ACT_WORK_START)
+                InlineKeyboardButton(text="▶️ Начать работу", callback_data=ACT_WORK_START)
             )
         else:
             builder.row(
-                InlineKeyboardButton(text="🧹 Ish jarayoni", callback_data=MENU_EMP_WORK)
+                InlineKeyboardButton(text="🧹 Процесс работы", callback_data=MENU_EMP_WORK)
             )
     builder.row(
-        InlineKeyboardButton(text="📋 Mening holatim", callback_data=ACT_STATUS)
+        InlineKeyboardButton(text="📋 Мой статус", callback_data=ACT_STATUS)
     )
     builder.row(
-        InlineKeyboardButton(text="ℹ️ Yordam", callback_data=ACT_HELP)
+        InlineKeyboardButton(text="ℹ️ Помощь", callback_data=ACT_HELP)
     )
     return builder.as_markup()
 
 
 def employee_work_inline() -> InlineKeyboardMarkup:
-    """Ish jarayoni bo'limi — reply tugmalar bilan birga ishlaydi."""
     builder = InlineKeyboardBuilder()
     builder.row(
-        InlineKeyboardButton(text="📸 OLDIN rasm", callback_data="a:work:hint:before"),
-        InlineKeyboardButton(text="📤 KEYIN rasm", callback_data="a:work:hint:after"),
+        InlineKeyboardButton(text="📸 Фото ДО", callback_data="a:work:hint:before"),
+        InlineKeyboardButton(text="📤 Фото ПОСЛЕ", callback_data="a:work:hint:after"),
     )
     builder.row(
-        InlineKeyboardButton(text="✅ Hisobot yuborish", callback_data="a:work:hint:submit"),
+        InlineKeyboardButton(text="✅ Отправить отчёт", callback_data="a:work:hint:submit"),
     )
     builder.row(_back_row(MENU_EMP_MAIN))
     return builder.as_markup()
 
 
-# ─── Menyu matnlari ──────────────────────────────────────────────────────────
-
 ADMIN_MAIN_TEXT = (
-    "🧹 <b>Navbatchi — Admin panel</b>\n\n"
-    "⏰ Har kuni <b>07:30</b> da navbatchilar ro'yxati guruhga avtomatik ketadi.\n\n"
-    "👇 Pastdagi tugmalardan bo'limni tanlang:"
+    "🧹 <b>Дежурный — админ-панель</b>\n\n"
+    "⏰ Каждый день в <b>07:30</b> список дежурных автоматически уходит в группу.\n\n"
+    "👇 Выберите раздел кнопками ниже:"
 )
 
-ADMIN_DUTY_TEXT = "📋 <b>Navbatchilik bo'limi</b>\n\nKerakli amalni tanlang:"
-ADMIN_REPORTS_TEXT = "📊 <b>Hisobotlar bo'limi</b>\n\nKerakli amalni tanlang:"
-ADMIN_INFO_TEXT = "👥 <b>Ma'lumotnoma</b>\n\nKerakli ro'yxatni tanlang:"
+ADMIN_DUTY_TEXT = "📋 <b>Раздел дежурства</b>\n\nВыберите действие:"
+ADMIN_REPORTS_TEXT = "📊 <b>Раздел отчётов</b>\n\nВыберите действие:"
+ADMIN_INFO_TEXT = "👥 <b>Справочник</b>\n\nВыберите список:"
 
 EMP_MAIN_TEXT = (
-    "🧹 <b>Navbatchi</b>\n\n"
-    "👇 Bo'limni tanlang:"
+    "🧹 <b>Дежурный</b>\n\n"
+    "👇 Выберите раздел:"
 )
 
 EMP_WORK_TEXT = (
-    "🧹 <b>Ish jarayoni</b>\n\n"
-    "Quyidagi reply tugmalardan foydalaning:\n"
-    "• 📸 OLDIN rasm yuborish\n"
-    "• ✅ Tozalash tugadi / KEYIN rasmlar\n"
-    "• 📤 Hisobotni yuborish"
+    "🧹 <b>Процесс работы</b>\n\n"
+    "Используйте кнопки ниже:\n"
+    "• 📸 Отправить фото ДО\n"
+    "• ✅ Уборка закончена / фото ПОСЛЕ\n"
+    "• 📤 Отправить отчёт"
 )
