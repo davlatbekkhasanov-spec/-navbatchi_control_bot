@@ -57,12 +57,12 @@ EVENING_HOUR = _env_int("EVENING_HOUR", 20) or 20
 EVENING_MINUTE = _env_int("EVENING_MINUTE", 0) or 0
 
 # Ball tizimi
-SCORE_ON_TIME = 10
+SCORE_ON_TIME = 0
 SCORE_BEFORE_PHOTO = 10
 SCORE_AFTER_PHOTO = 25  # har bir KEYIN (tozalangan) rasm uchun
 SCORE_ACCEPTED = 20
 SCORE_REDO = -15
-SCORE_NO_REPORT = -30
+SCORE_NO_REPORT = 0
 
 # Hafta kunlari (0 = dushanba)
 DAY_NAMES_UZ = {
