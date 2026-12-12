@@ -164,8 +164,6 @@ def calculate_submit_score(before_count: int, after_count: int) -> int:
         score += config.SCORE_BEFORE_PHOTO
     if after_count > 0:
         score += after_count * config.SCORE_AFTER_PHOTO
-    # Vaqtida yuborilgan (kechki hisobotdan oldin)
-    score += config.SCORE_ON_TIME
     return score
 
 
